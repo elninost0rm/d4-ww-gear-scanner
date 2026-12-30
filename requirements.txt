@@ -1,0 +1,4 @@
+# Python dependencies for WW Gear Scanner (tkinter ships with the python.org Windows installer)
+pillow>=10.0
+numpy>=1.26
+opencv-python>=4.8

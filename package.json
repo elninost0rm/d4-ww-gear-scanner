@@ -1,0 +1,14 @@
+﻿{
+  "name": "d4-ww-scanner",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local OCR backend for the Whirlwind Barbarian gear tooltip scanner",
+  "main": "ocr_server.js",
+  "scripts": {
+    "serve": "node ocr_server.js",
+    "test": "node tests/scanner.test.js"
+  },
+  "dependencies": {
+    "tesseract.js": "6.0.1"
+  }
+}
