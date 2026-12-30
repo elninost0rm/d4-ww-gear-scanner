@@ -1,4 +1,4 @@
-﻿# WW Gear Scanner
+# WW Gear Scanner
 
 A standalone, local-only Windows overlay for **Diablo IV** (Season 16, patch 3.3.x).
 
@@ -12,7 +12,7 @@ Hover a piece of gear in game, press **F9**, and the scanner:
 5. comes back on top **without taking focus from the game**.
 
 The result is a fit verdict, a row-by-row explanation, what the item contributes to the guide's
-targets, which top-four targets are missing for that slot, and the relevant guide notes â€” so you
+targets, which top-four targets are missing for that slot, and the relevant guide notes — so you
 do not need to alt-tab.
 
 > **Isolation:** this is a separate app at `C:\WW Gear Scanner` with its own git repository.
@@ -33,21 +33,21 @@ do not need to alt-tab.
 
 The overlay header has:
 
-- **Scan result / Guide reference** â€” switch between the latest scan and the bundled guide notes.
-- **Hotkey: F9 â–¾** â€” choose F8, F9, F10, Ctrl+Alt+D or Ctrl+Shift+D. If another app already owns
+- **Scan result / Guide reference** — switch between the latest scan and the bundled guide notes.
+- **Hotkey: F9 ▾** — choose F8, F9, F10, Ctrl+Alt+D or Ctrl+Shift+D. If another app already owns
   the key the scanner says so in the status line and still works when its own window is focused.
-- **Pinned** â€” toggle always-on-top.
-- **â€” / âœ•** â€” minimise or quit (quitting also stops the local OCR process).
+- **Pinned** — toggle always-on-top.
+- **— / ✕** — minimise or quit (quitting also stops the local OCR process).
 
 ### Test it without the game
 
 On the empty **Scan result** view:
 
-- **Load sample gloves** â€” runs the built-in `assets/sample_gloves_tooltip.png` through the real
+- **Load sample gloves** — runs the built-in `assets/sample_gloves_tooltip.png` through the real
   pipeline. Expected: **Strong fit** with Critical Strike Chance +8.5%, Attack Speed +9.5%,
   Strength +200, and the 5th affix (Maximum Life +450) flagged **TEMPERED**.
-- **Paste textâ€¦** â€” paste tooltip text from any screenshot or from the OCR text box.
-- **Image fileâ€¦** â€” load a tooltip screenshot or a full screenshot that contains the tooltip.
+- **Paste text…** — paste tooltip text from any screenshot or from the OCR text box.
+- **Image file…** — load a tooltip screenshot or a full screenshot that contains the tooltip.
 
 The same buttons are at the bottom of every scan result.
 
@@ -81,7 +81,7 @@ roll never counts, because a fresh drop does not have it.
 | **LISTED #n** | Listed lower (#5+) on this slot's guide list. Shown as a contribution, but not a top-four fit hit. |
 | **TEMPER** | The guide's recommended temper for this slot. Fresh drops are untempered, so it never counts in the verdict or totals. |
 | **PARTIAL** | Right stat, wrong slot (e.g. Vulnerable Damage Multiplier on a helm), or ranks to a skill other than Whirlwind / All Skills. Shown, not counted. |
-| **LOW** | Physical / All Damage Multiplier where the slot does not list it â€” the least important of the three multipliers. |
+| **LOW** | Physical / All Damage Multiplier where the slot does not list it — the least important of the three multipliers. |
 | **OTHER** | Not in this slot's list and not a global priority. Still listed so nothing is hidden. |
 | **TEMPERED** | The 5th affix on the tooltip. It stays visible with its own flag, but it is excluded from the fit verdict and from fresh-drop totals. |
 
@@ -91,7 +91,7 @@ roll never counts, because a fresh drop does not have it.
   Tuskhelm test tooltip two `+90 Strength` gems are listed but Strength totals `+151`, not `+331`.
 - **The 5th affix is the tempered roll.** It is flagged and excluded from the verdict and from the
   fresh-drop totals; if a top-four stat exists only as that 5th roll, it is still reported as missing.
-- **Ranks 1â€“4 of a slot's list are treated as needed.** If the guide lists Maximum Life as #2 on
+- **Ranks 1–4 of a slot's list are treated as needed.** If the guide lists Maximum Life as #2 on
   Pants, #3 on Chest and #4 on the Helm, Life counts as a real hit on all three slots even though it
   is not one of the nine global priorities.
 - **Duplicate stats stay separate rows** (for example two Maximum Life rolls on one item).
@@ -104,23 +104,36 @@ roll never counts, because a fresh drop does not have it.
 
 ### Slot override
 
-OCR usually reads the item type line ("Ancestral Legendary Gloves", "Unique Helm", â€¦), which sets
-the slot. If that line is missed, the slot defaults to Helm. Use the **SLOT â–¾** button in the item
-card to correct it: the OCR text is re-evaluated instantly for the chosen slot without redoing OCR,
-and the card marks it as a manual override. Choosing the auto-detected slot again clears the override.
+OCR usually reads the item type line ("Ancestral Legendary Gloves", "Unique Ring", …), which sets
+the slot. When that line is lost, the scanner infers the slot instead of silently assuming Helm:
+
+- a known guide/Mythic item name (Tibault's, Tuskhelm, Grandfather, …) picks that item's slot;
+- a slot word in the item name ("Runic Gloves of Ferocity", "Crown of …") picks that slot;
+- a tooltip with no base Armor and no DPS is treated as jewelry (Ring, or Amulet when the text says
+  amulet / pendant / necklace / talisman);
+- anything else falls back to Helm.
+
+When the slot was inferred, the item card says **"Item type was not read — slot inferred as …"** in
+amber and shows one-click **SET SLOT** buttons (Helm, Chest, Gloves, Pants, Boots, Amulet, Ring,
+Weapon). Clicking one re-evaluates the same OCR text instantly without redoing OCR, and the card then
+shows "Manual override — auto-detected …". The copy summary records the inference too.
+
+If fewer than four affix rows were read, the stat-priority card adds a warning: a gear tooltip shows
+four affixes plus the tempered roll, so a missing row means you should switch the OCR read or paste
+corrected text before trusting the verdict.
 
 ### Other result sections
 
-- **Counts toward the guide's targets** â€” the item's fresh-drop contributions, never your character
+- **Counts toward the guide's targets** — the item's fresh-drop contributions, never your character
   totals and never the tempered 5th roll.
-- **Not on this item â€” `<guide>` top-four targets** â€” the numbered top-four stats for that exact
+- **Not on this item — `<guide>` top-four targets** — the numbered top-four stats for that exact
   guide item (or slot) that are not printed here, with the guide rank each one comes from. A stat
   that appears only as the tempered 5th roll is marked "printed only as tempered 5th".
-- **Guide's Equipment-tab tooltip** â€” when the hovered item is one the guide lists, the exact stats
+- **Guide's Equipment-tab tooltip** — when the hovered item is one the guide lists, the exact stats
   the guide's own selected item shows, with the tempered line flagged. This is what the goals are
   derived from, so you can compare your roll against the reference item directly.
-- **From the guide for this item** â€” the relevant Mythic note and slot-specific tips.
-- **OCR reads** â€” switch between Standard (PSM 6), Sparse (PSM 11) and High contrast binary
+- **From the guide for this item** — the relevant Mythic note and slot-specific tips.
+- **OCR reads** — switch between Standard (PSM 6), Sparse (PSM 11) and High contrast binary
   (PSM 11). Each read keeps its own evaluation. **Show OCR text** displays exactly what was read;
   **Copy OCR text** copies it. If the chosen read is bad, try another or paste corrected text.
 
@@ -128,8 +141,8 @@ and the card marks it as a manual override. Choosing the auto-detected slot agai
 
 ## What "matches the guide" means here
 
-Snapshot of Maxroll's **Whirlwind Barbarian Endgame Build Guide for Diablo IV Season 16 â€“ Tyrael's
-Gambit** by AoinoMiku, updated **December 30, 2026** (Equipment â†’ Stat Priorities, plus the numbered
+Snapshot of Maxroll's **Whirlwind Barbarian Endgame Build Guide for Diablo IV Season 16 – Tyrael's
+Gambit** by AoinoMiku, updated **December 30, 2026** (Equipment → Stat Priorities, plus the numbered
 Stat Priority list and the Equipment-tab tooltip of every item on the Equipment tab). The profile
 lives in `ww_profile.js`.
 
@@ -147,50 +160,50 @@ lives in `ww_profile.js`.
 | P#8 | Physical / All Damage Multiplier | Least important | Always LOW; most of it already comes from Skull jewels. |
 | P#9 | Strength | 2500+ | Any gear affix. All Stats adds Strength and counts. |
 
-**Mythic Priority Order:** #1 Gohr's Devastating Grips â†’ #2 Ramaladni's Magnum Opus â†’ #3 Tuskhelm
-of Joritz the Mighty â†’ #4 Tibault's Will. The overlay detects these by name even if no other priority
+**Mythic Priority Order:** #1 Gohr's Devastating Grips → #2 Ramaladni's Magnum Opus → #3 Tuskhelm
+of Joritz the Mighty → #4 Tibault's Will. The overlay detects these by name even if no other priority
 affix is present and shows the guide's note. The guide's reminder that only one Mythic can be crafted
 via the Horadric Cube "Upgrade to Mythic" recipe is included in the Guide reference.
 
-#### Per-slot numbered lists (ranks 1â€“4 are needed)
+#### Per-slot numbered lists (ranks 1–4 are needed)
 
 Each item on the Equipment tab has its own numbered Stat Priority list; mousing over it shows the
-tooltip the guide actually uses. The scanner reads both. `â†‘` is the guide's masterwork priority,
-`T` is the recommended temper, `â˜…` is the item's unique effect.
+tooltip the guide actually uses. The scanner reads both. `↑` is the guide's masterwork priority,
+`T` is the recommended temper, `★` is the item's unique effect.
 
 | Item | Numbered list | Temper (T) |
 | --- | --- | --- |
-| Helm Â· Tuskhelm of Joritz the Mighty | 1 CDRâ†‘, 2 Maximum Resource, 3 Strength, 4 Maximum Life, â˜… unique | Armor |
-| Chest Â· Heavenly Strength | 1 Maximum Resourceâ†‘, 2 Strength, 3 Maximum Life, 4 Armor | Maximum Life |
-| Gloves Â· Gohr's Devastating Grips | 1 Crit Chance, 2 Vulnerable Multâ†‘, 3 Crit Damage Mult, 4 Ranks to Whirlwind, â˜… unique | Crit Damage (additive) |
-| Pants Â· Tibault's Will | 1 Strengthâ†‘, 2 Maximum Life, 3 Armor, 4 Fury Regeneration, 5 Physical Resistance, â˜… unique | Maximum Life |
-| Boots Â· Earthstriker's | 1 Strengthâ†‘, 2 Movement Speed, 3 Fury Regeneration, 4 Maximum Life | Movement Speed |
-| Amulet Â· Crushing | 1 CDR, 2 Vulnerable Multâ†‘, 3 Crit Chance, 4 Crit Damage Mult, 5 Physical Mult, 6 Strength | CDR |
-| Left Ring Â· Warpath | 1 CDRâ†‘, 2 Vulnerable Mult, 3 Crit Damage Mult, 4 Attack Speed | CDR |
-| Right Ring Â· Elemental Fate | 1 CDRâ†‘, 2 Vulnerable Mult, 3 Crit Damage Mult, 4 Attack Speed, 5 Strength | CDR |
-| Weapon Â· Bonebreaker of Channeling | 1 Crit Damage Multâ†‘, 2 Weapon Damage, 3 Strength, 4 Maximum Life | Crit Chance |
-| Weapon Â· The Grandfather | 1 Crit Chanceâ†‘, 2 Strength, 3 Maximum Life, 4 Crit Damage Mult, â˜… unique | Crit Chance |
-| Weapon Â· Ramaladni's Magnum Opus | 1 Crit Damage Multâ†‘, 2 Maximum Resource, 3 Strength, 4 Maximum Life, 5 Physical Mult, 6 All Damage Mult, â˜… unique | Crit Chance |
-| Weapon Â· Heavy Hitting | 1 Crit Damage Multâ†‘, 2 Strength, 3 Maximum Life, 4 Physical Mult | Crit Chance |
+| Helm · Tuskhelm of Joritz the Mighty | 1 CDR↑, 2 Maximum Resource, 3 Strength, 4 Maximum Life, ★ unique | Armor |
+| Chest · Heavenly Strength | 1 Maximum Resource↑, 2 Strength, 3 Maximum Life, 4 Armor | Maximum Life |
+| Gloves · Gohr's Devastating Grips | 1 Crit Chance, 2 Vulnerable Mult↑, 3 Crit Damage Mult, 4 Ranks to Whirlwind, ★ unique | Crit Damage (additive) |
+| Pants · Tibault's Will | 1 Strength↑, 2 Maximum Life, 3 Armor, 4 Fury Regeneration, 5 Physical Resistance, ★ unique | Maximum Life |
+| Boots · Earthstriker's | 1 Strength↑, 2 Movement Speed, 3 Fury Regeneration, 4 Maximum Life | Movement Speed |
+| Amulet · Crushing | 1 CDR, 2 Vulnerable Mult↑, 3 Crit Chance, 4 Crit Damage Mult, 5 Physical Mult, 6 Strength | CDR |
+| Left Ring · Warpath | 1 CDR↑, 2 Vulnerable Mult, 3 Crit Damage Mult, 4 Attack Speed | CDR |
+| Right Ring · Elemental Fate | 1 CDR↑, 2 Vulnerable Mult, 3 Crit Damage Mult, 4 Attack Speed, 5 Strength | CDR |
+| Weapon · Bonebreaker of Channeling | 1 Crit Damage Mult↑, 2 Weapon Damage, 3 Strength, 4 Maximum Life | Crit Chance |
+| Weapon · The Grandfather | 1 Crit Chance↑, 2 Strength, 3 Maximum Life, 4 Crit Damage Mult, ★ unique | Crit Chance |
+| Weapon · Ramaladni's Magnum Opus | 1 Crit Damage Mult↑, 2 Maximum Resource, 3 Strength, 4 Maximum Life, 5 Physical Mult, 6 All Damage Mult, ★ unique | Crit Chance |
+| Weapon · Heavy Hitting | 1 Crit Damage Mult↑, 2 Strength, 3 Maximum Life, 4 Physical Mult | Crit Chance |
 
 #### Cumulative check
 
-Counting only ranks 1â€“4 across those twelve pieces, the guide's own gear goals come out as:
+Counting only ranks 1–4 across those twelve pieces, the guide's own gear goals come out as:
 
 | Stat | Top-four on | Global rank |
 | --- | --- | --- |
-| Maximum Life | 8 of 12 â€” Helm #4, Chest #3, Pants #2, Boots #4, Bludgeoning #4, Slicing #3, Mainhand #4, Offhand #3 | not a global priority |
-| Critical Strike Damage Multiplier | 8 of 12 â€” Gloves #3, Amulet #4, Left Ring #3, Right Ring #3, Bludgeoning #1, Slicing #4, Mainhand #1, Offhand #1 | P#6 |
-| Strength | 8 of 12 â€” Helm #3, Chest #2, Pants #1, Boots #1, Bludgeoning #3, Slicing #2, Mainhand #3, Offhand #2 | P#9 |
-| Cooldown Reduction | 4 â€” Helm #1, Amulet #1, Left Ring #1, Right Ring #1 | P#1 |
-| Vulnerable Damage Multiplier | 4 â€” Gloves #2, Amulet #2, Left Ring #2, Right Ring #2 | P#7 |
-| Critical Strike Chance | 3 â€” Gloves #1, Amulet #3, Slicing #1 | P#2 |
-| Maximum Resource | 3 â€” Helm #2, Chest #1, Mainhand #2 | P#4 |
-| Armor | 2 â€” Chest #4, Pants #3 | not a global priority |
-| Attack Speed | 2 â€” Left Ring #4, Right Ring #4 | P#3 |
-| Fury Regeneration | 2 â€” Pants #4, Boots #3 | not a global priority |
-| Movement Speed | 1 â€” Boots #2 | not a global priority |
-| Ranks to Whirlwind | 1 â€” Gloves #4 | P#5 |
+| Maximum Life | 8 of 12 — Helm #4, Chest #3, Pants #2, Boots #4, Bludgeoning #4, Slicing #3, Mainhand #4, Offhand #3 | not a global priority |
+| Critical Strike Damage Multiplier | 8 of 12 — Gloves #3, Amulet #4, Left Ring #3, Right Ring #3, Bludgeoning #1, Slicing #4, Mainhand #1, Offhand #1 | P#6 |
+| Strength | 8 of 12 — Helm #3, Chest #2, Pants #1, Boots #1, Bludgeoning #3, Slicing #2, Mainhand #3, Offhand #2 | P#9 |
+| Cooldown Reduction | 4 — Helm #1, Amulet #1, Left Ring #1, Right Ring #1 | P#1 |
+| Vulnerable Damage Multiplier | 4 — Gloves #2, Amulet #2, Left Ring #2, Right Ring #2 | P#7 |
+| Critical Strike Chance | 3 — Gloves #1, Amulet #3, Slicing #1 | P#2 |
+| Maximum Resource | 3 — Helm #2, Chest #1, Mainhand #2 | P#4 |
+| Armor | 2 — Chest #4, Pants #3 | not a global priority |
+| Attack Speed | 2 — Left Ring #4, Right Ring #4 | P#3 |
+| Fury Regeneration | 2 — Pants #4, Boots #3 | not a global priority |
+| Movement Speed | 1 — Boots #2 | not a global priority |
+| Ranks to Whirlwind | 1 — Gloves #4 | P#5 |
 
 That is why the scanner treats Life, Armor, Fury Regeneration, Movement Speed and Weapon Damage as
 real targets on the slots that list them in the top four, instead of calling them "not in the guide".
@@ -206,18 +219,18 @@ and which top-four targets are normally expected on that slot.
 Open **Guide reference** in the overlay:
 
 - All nine Stat Priorities with target, source and a one-line practical note.
-- The **cumulative check** â€” every stat that sits in ranks 1â€“4 somewhere, how many pieces list it
+- The **cumulative check** — every stat that sits in ranks 1–4 somewhere, how many pieces list it
   and exactly which slots/ranks, so you can see why Life or Armor is treated as needed.
 - Every one of the twelve Equipment-tab items as its own card: numbered Stat Priority list with
-  `â†‘` masterwork marks, the recommended temper, the exact Equipment-tab tooltip stats, and the
+  `↑` masterwork marks, the recommended temper, the exact Equipment-tab tooltip stats, and the
   author's tip for that item.
 - Mythic Priority Order with each item's role.
-- Transfiguration priority for other pieces: % All / Physical Damage â†’ Cooldown Reduction â†’ Strength
-  â†’ Maximum Resource â†’ Skill Ranks â†’ All Stats.
+- Transfiguration priority for other pieces: % All / Physical Damage → Cooldown Reduction → Strength
+  → Maximum Resource → Skill Ranks → All Stats.
 - Runes: Bac + Gar (extra Crit Chance) and Igni + Jah (free Teleport every 4 s).
 - Equipment notes: Aspect of Anger Management on amulet / boots fallback, Kullean Tuning Prism, The
   Grandfather, Gohr's, Tibault's and Fury Regeneration guidance, Earthstriker's note.
-- Talisman notes: Seal of the Diamond Mind, the Midgame fallback with Stone of Jordan, BerÃº sets,
+- Talisman notes: Seal of the Diamond Mind, the Midgame fallback with Stone of Jordan, Berú sets,
   Physical Resistance stacking, Fists of Fate and Hellfire Torch notes.
 - Known bug: One-Handed Axe Expertise is not currently working for Whirlwind.
 - A button to open the source guide on Maxroll if you want the live page.
@@ -229,10 +242,10 @@ Open **Guide reference** in the overlay:
 | Symptom | What to do |
 | --- | --- |
 | "Captured a black frame" | Switch Diablo IV to **Windowed (Borderless)** in video settings. Exclusive fullscreen blocks capture. |
-| "Tooltip border was not detected â€” used the cursor-area crop" | Check `captures/last_crop.png`. Use the OCR pass buttons or paste text. The status line and border detection work best when the tooltip is fully on screen, not clipped by a monitor edge. |
-| Wrong item name or slot | Correct the slot with **SLOT â–¾** and/or switch OCR read. For persistent name problems, use **Paste textâ€¦**. |
+| "Tooltip border was not detected — used the cursor-area crop" | Check `captures/last_crop.png`. Use the OCR pass buttons or paste text. The status line and border detection work best when the tooltip is fully on screen, not clipped by a monitor edge. |
+| Wrong item name or slot | Correct the slot with **SLOT ▾** and/or switch OCR read. For persistent name problems, use **Paste text…**. |
 | Wrong verdict because a stat was misread | **Show OCR text** to see what OCR saw. Switch OCR read; if all three are wrong, paste corrected text. |
-| Gem value looks missing | It is missing on purpose â€” gems are reference-only and never counted. |
+| Gem value looks missing | It is missing on purpose — gems are reference-only and never counted. |
 | 5th stat shows TEMPERED | Expected: the 5th affix is highlighted as the tempered roll. |
 | Hotkey does not fire | The status line says if the global key is busy in another app. Pick another key from **Hotkey**; F8/F10 are usually free. |
 | "OCR engine did not become ready" | Check `captures/ocr_server.log`. Run `npm install` in this folder once if `node_modules` is missing; Node.js 18+ must be on PATH. |
@@ -241,10 +254,10 @@ Open **Guide reference** in the overlay:
 
 Diagnostic files kept in `captures/` (ignored by git):
 
-- `last_full.png` â€” full monitor capture before cropping.
-- `last_crop.png` â€” exact tooltip crop sent to OCR.
-- `ocr_server.log` â€” local OCR engine output.
-- `last_error.log` â€” stack traces if something fails.
+- `last_full.png` — full monitor capture before cropping.
+- `last_crop.png` — exact tooltip crop sent to OCR.
+- `ocr_server.log` — local OCR engine output.
+- `last_error.log` — stack traces if something fails.
 
 ---
 
@@ -252,18 +265,18 @@ Diagnostic files kept in `captures/` (ignored by git):
 
 ```
 F9 (Win32 RegisterHotKey, dedicated message-loop thread)
-  â””â”€ Tk overlay hides via ShowWindow(SW_HIDE) and waits 160 ms
-       â””â”€ app.py / capture.py grabs the monitor under the cursor (Pillow ImageGrab)
-            â””â”€ overlay returns via ShowWindow(SW_SHOWNOACTIVATE) + SetWindowPos(HWND_TOPMOST, NOACTIVATE)
-                 â””â”€ capture.detect_tooltip() finds the dark gold-bordered tooltip rectangle near the cursor
+  └─ Tk overlay hides via ShowWindow(SW_HIDE) and waits 160 ms
+       └─ app.py / capture.py grabs the monitor under the cursor (Pillow ImageGrab)
+            └─ overlay returns via ShowWindow(SW_SHOWNOACTIVATE) + SetWindowPos(HWND_TOPMOST, NOACTIVATE)
+                 └─ capture.detect_tooltip() finds the dark gold-bordered tooltip rectangle near the cursor
                       (falls back to a bounded cursor-area crop if nothing convincing is found)
-                      â””â”€ three OCR image passes (same preprocessing as the dashboard OCR):
+                      └─ three OCR image passes (same preprocessing as the dashboard OCR):
                          Standard soft PSM 6, Sparse soft PSM 11, High contrast binary Otsu PSM 11
-                           â””â”€ POST http://127.0.0.1:<ephemeral port>/scan
-                                â””â”€ ocr_server.js: Tesseract.js (self-hosted eng.traineddata.gz)
-                                     â””â”€ ws_parser.js: standalone copy of the gear tooltip parser
-                                          â””â”€ ww_eval.js + ww_profile.js: Stat Priority report
-                                               â””â”€ UI shows best-scoring read; all reads stay selectable
+                           └─ POST http://127.0.0.1:<ephemeral port>/scan
+                                └─ ocr_server.js: Tesseract.js (self-hosted eng.traineddata.gz)
+                                     └─ ws_parser.js: standalone copy of the gear tooltip parser
+                                          └─ ww_eval.js + ww_profile.js: Stat Priority report
+                                               └─ UI shows best-scoring read; all reads stay selectable
 ```
 
 - The Node OCR server starts with the app on a **random localhost port** and only listens on
@@ -285,11 +298,11 @@ F9 (Win32 RegisterHotKey, dedicated message-loop thread)
 | `ocr_server.js` | Localhost HTTP OCR backend: `/health`, `/profile`, `/scan`, `/reslot`. |
 | `ws_parser.js` | Standalone gear tooltip parser (copied from the dashboard's parser and detached from its data module). |
 | `ww_profile.js` | Guide snapshot: nine global priorities, twelve Equipment-tab items with numbered lists, tempers and tooltip stats, derived per-slot guides, cumulative tally, mythics, runes, notes, bugs, slot tips. |
-| `ww_eval.js` | Pure evaluator: parsed item â†’ exact guide-item match, affix statuses, totals, multipliers, contributions, missing top-four targets, verdict. |
+| `ww_eval.js` | Pure evaluator: parsed item → exact guide-item match, affix statuses, totals, multipliers, contributions, missing top-four targets, verdict. |
 | `assets/lang/eng.traineddata.gz` | Bundled English Tesseract model. |
 | `assets/sample_gloves_tooltip.png` | Built-in sample tooltip image. |
 | `assets/icon.ico`, `assets/icon.png` | App icon. |
-| `tests/scanner.test.js` | 24 evaluator/profile regression checks (Node, dependency-free). |
+| `tests/scanner.test.js` | 29 evaluator/profile regression checks (Node, dependency-free). |
 | `tests/test_capture.py` | 4 image-pipeline regression checks (preprocessing, passes, detection, fallback). |
 | `start_scanner.bat` | Double-click launcher (uses `pythonw` so no console stays open). |
 
@@ -310,19 +323,20 @@ install Node 18+, then run `npm install` here.
 From `C:\WW Gear Scanner`:
 
 ```powershell
-node tests/scanner.test.js     # profile + evaluator checks (24)
+node tests/scanner.test.js     # profile + evaluator checks (29)
 python tests/test_capture.py   # preprocessing + tooltip detection checks (4)
 ```
 
 The evaluator tests cover: the nine global priorities, all twelve Equipment-tab items with their
 numbered lists, tempers and tooltip stats, the cumulative tally (Life top-four on 8 pieces), exact
-guide-item detection (Grandfather, Ramaladni, Heavy Hitting, Channeling, Tuskhelmâ€¦), the actual
+guide-item detection (Grandfather, Ramaladni, Heavy Hitting, Channeling, Tuskhelm…), the actual
 scraped tooltips for Tuskhelm / Tibault's / Earthstriker's / Heavenly Strength / Grandfather /
 Ramaladni / Heavy Hitting, Life/Armor/Fury Regen/Move Speed/Weapon Damage counting only where the
 slot lists them, tempered 5th rolls excluded from the verdict and totals (including tempered-only
 missing stats), gems never counted, duplicate rows, off-slot partials, other-skill ranks, the
-low-priority and non-priority verdicts, mythic detection, and slot overrides. Extra tests assert the
-guide's runes, transfiguration order, equipment/talisman notes, bug note and slot tips are present.
+low-priority and non-priority verdicts, mythic detection, slot overrides, and slot inference when the
+item-type line is unreadable. Extra tests assert the guide's runes, transfiguration order,
+equipment/talisman notes, bug note and slot tips are present.
 
 ---
 
@@ -334,8 +348,8 @@ guide's runes, transfiguration order, equipment/talisman notes, bug note and slo
   this slot?" quickly while hovering.
 - **OCR is good but not perfect.** On the real Tuskhelm tooltip the title is noisy across passes,
   yet rows and the Mythic identity evaluate correctly thanks to the name key. The three-read switcher
-  and **Paste textâ€¦** are the escape hatch.
-- **Tooltip detection was tuned against synthetic full-HD captures and a real 393Ã—666 tooltip crop**
+  and **Paste text…** are the escape hatch.
+- **Tooltip detection was tuned against synthetic full-HD captures and a real 393×666 tooltip crop**
   (cursor left/right, busy backgrounds). It has not been exercised inside a live Diablo IV client in
   this environment. If the border is missed the scanner tells you it used the cursor-area crop and
   saves `captures/last_crop.png` so the heuristic can be tuned from real feedback.
@@ -343,7 +357,7 @@ guide's runes, transfiguration order, equipment/talisman notes, bug note and slo
 - **The guide snapshot is frozen to December 30, 2026.** Maxroll can change after a patch; the
   Guide reference shows the "updated" date and has a button to open the live page. Update
   `ww_profile.js` and the tests when the guide changes.
-- **Verdict weights are a heuristic**, not a DPS simulator. Ranks 1â€“4 count as needed for a slot and
+- **Verdict weights are a heuristic**, not a DPS simulator. Ranks 1–4 count as needed for a slot and
   the nine global priorities count everywhere; that is intentional, but it is still a fit check.
 - **The tempered 5th roll is excluded.** A fresh drop does not have it, so an item whose only
   top-four stat is the temper is reported as missing that stat.
@@ -357,7 +371,7 @@ guide's runes, transfiguration order, equipment/talisman notes, bug note and slo
 ## Source snapshot
 
 - Guide: <https://maxroll.gg/d4/build-guides/whirlwind-barbarian-guide>
-- Title: *Whirlwind Barbarian Endgame Build Guide for Diablo IV Season 16 â€“ Tyrael's Gambit*
-- Author: AoinoMiku Â· Updated on Maxroll: 2026-12-30 Â· Captured: 2026-12-30
-- Section: Endgame â†’ Equipment â†’ Stat Priorities, plus the numbered Stat Priority list and the
+- Title: *Whirlwind Barbarian Endgame Build Guide for Diablo IV Season 16 – Tyrael's Gambit*
+- Author: AoinoMiku · Updated on Maxroll: 2026-12-30 · Captured: 2026-12-30
+- Section: Endgame → Equipment → Stat Priorities, plus the numbered Stat Priority list and the
   Equipment-tab tooltip of every item on the Equipment tab.

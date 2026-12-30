@@ -706,6 +706,7 @@
       },
       item: {
         name: trimmed(item.name || 'Imported Item'), rarity: item.rarity || '', slot, slotName: SLOT_NAMES[slot] || titleCase(slot),
+        slotSource: opts.slotOverride ? 'manual' : (item.slotSource || 'type'),
         itemPower: item.itemPower || 0, armor: item.armor || 0, weaponDps: (item.stats && item.stats.weaponDps) || 0,
         aspectName: item.aspectName || '', aspectText: item.aspectText || ''
       },

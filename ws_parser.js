@@ -33,6 +33,23 @@
   const RANGED_WORDS = ['bow', 'crossbow', 'longbow'];
   const TWO_HAND_WORDS = ['two-hand', 'two hand', 'two-handed', 'polearm', 'scythe', 'staff', 'quarterstaff', 'glaive', 'glaives'];
 
+  // Name hints for the slots that are otherwise indistinguishable without the item-type line.
+  // Only used when the type line itself was not read, so a real type line always wins.
+  const SLOT_NAME_HINTS = [
+    ['ring', ['ring', 'band', 'loop', 'signet']],
+    ['amulet', ['amulet', 'pendant', 'necklace', 'talisman', 'choker']],
+  ];
+  // Known guide / Mythic items whose slot the OCR name usually survives (or is matched elsewhere).
+  const KNOWN_ITEM_SLOTS = [
+    [/\b(tuskhelm|joritz)\b/i, 'helm'],
+    [/\b(tibault|tibaults)\b/i, 'pants'],
+    [/\b(gohr|gohrs)\b/i, 'gloves'],
+    [/\b(earthstriker|runic cleats)\b/i, 'boots'],
+    [/\b(heavenly strength|runic mail)\b/i, 'chest'],
+    [/\b(grandfather|ramaladni|magnum opus|channeling|bonebreaker|heavy hitting)\b/i, 'mainhand'],
+    [/\b(warpath|elemental fate|crushing)\b/i, 'ring1'],
+  ];
+
   function num(v) {
     if (v == null) return 0;
     const n = parseFloat(String(v).replace(/,/g, ''));
@@ -589,13 +606,46 @@
     // Defaults + warnings
     if (!item.rarity) { item.rarity = 'Legendary'; warnings.push('Rarity not detected — defaulted to Legendary.'); }
     let slot = item.slot;
+    let slotSource = slot ? 'type' : '';
     if (slot === 'ring') { slot = opts.defaultSlot === 'ring2' ? 'ring2' : 'ring1'; }
+    if (!slot && item.name) {
+      // The item-type line is often the first thing OCR loses. The name is not reliable either,
+      // but a ring/amulet word or a known guide item is a much better hint than defaulting to Helm.
+      for (const [re, s] of KNOWN_ITEM_SLOTS) {
+        if (re.test(item.name)) { slot = s; slotSource = 'name'; break; }
+      }
+      if (!slot) {
+        const nameSlot = detectSlotKeyword(item.name);
+        if (nameSlot) { slot = nameSlot; slotSource = 'name'; }
+      }
+      if (!slot) {
+        for (const [s, words] of SLOT_NAME_HINTS) {
+          if (words.some(w => new RegExp('(^|[^a-z])' + w + '([^a-z]|$)', 'i').test(item.name))) {
+            slot = s; slotSource = 'name'; break;
+          }
+        }
+      }
+      if (slot === 'ring') slot = opts.defaultSlot === 'ring2' ? 'ring2' : 'ring1';
+    }
     if (!slot) {
-      if (item.stats.weaponDps) slot = 'mainhand';
-      else slot = opts.defaultSlot || 'helm';
+      if (item.stats.weaponDps) { slot = 'mainhand'; slotSource = 'layout'; }
+      else if (!item.armor) {
+        // Jewelry prints an All Resist implicit instead of a base Armor value, so a tooltip with
+        // no base armor and no DPS is a ring or an amulet, never a Helm.
+        const amulet = /amulet|pendant|necklace|talisman/i.test(rawText) || /amulet|pendant|necklace|talisman/i.test(item.name || '');
+        slot = amulet ? 'amulet' : (opts.defaultSlot === 'ring2' ? 'ring2' : 'ring1');
+        slotSource = 'layout';
+      }
+    }
+    if (!slot) {
+      slot = opts.defaultSlot || 'helm';
+      slotSource = 'default';
       warnings.push('Item slot not clearly detected — please confirm the slot.');
+    } else if (slotSource !== 'type') {
+      warnings.push('Item-type line was not read; the slot was inferred from the item name/tooltip — please confirm it.');
     }
     item.slot = slot;
+    item.slotSource = slotSource;
     item.naturalSlot = slot;
     item.compareSlot = slot;
     item.twoHanded = !RANGED_WORDS.some(w => new RegExp('\\b' + w + '\\b', 'i').test(rawText)) &&

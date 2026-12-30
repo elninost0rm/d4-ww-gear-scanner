@@ -1212,13 +1212,29 @@ class ScannerApp:
         slot_btn.pack(side="left", padx=(8, 8))
         auto = meta.get("slotAuto")
         override = meta.get("slotOverride")
+        source = item.get("slotSource") or "type"
         if override and auto and override != auto:
             auto_label = next((lab for sid, lab in SLOT_CHOICES if sid == auto), short_slot(auto))
             self._lbl(slot_row, f"Manual override — auto-detected {auto_label}. Rows re-checked for {cur_label}.",
                       size=8, color=AMBER, bg=CARD, wrap=True).pack(side="left", fill="x", expand=True)
+        elif source in ("layout", "name", "default") and not override:
+            self._lbl(slot_row, f"Item type was not read — slot inferred as {cur_label}. Confirm:",
+                      size=8, color=AMBER, bg=CARD, wrap=True).pack(side="left", fill="x", expand=True)
         else:
             self._lbl(slot_row, "Auto-detected. Change it if OCR misread the item type.", size=8, color=FAINT,
                       bg=CARD, wrap=True).pack(side="left", fill="x", expand=True)
+
+        if source in ("layout", "name", "default") and not override:
+            quick = tk.Frame(body, bg=CARD)
+            quick.pack(fill="x", pady=(0, 9))
+            self._lbl(quick, "SET SLOT", size=8, color=FAINT, bold=True, bg=CARD).pack(side="left", padx=(0, 6))
+            for sid, lab in (("helm", "Helm"), ("chest", "Chest"), ("gloves", "Gloves"), ("pants", "Pants"),
+                             ("boots", "Boots"), ("amulet", "Amulet"), ("ring1", "Ring"), ("mainhand", "Weapon")):
+                if sid == cur_slot:
+                    continue
+                b = self._button(quick, lab, lambda s=sid: self.change_slot(s), padx=7, pady=2,
+                                 font=(self.f_ui, 8))
+                b.pack(side="left", padx=(0, 4))
 
         contrib = list(ev.get("contributions") or [])
 
@@ -1264,6 +1280,11 @@ class ScannerApp:
                             "try another OCR read or paste the text instead.", size=9, color=AMBER, wrap=True).pack(anchor="w")
         for a in ev.get("affixes") or []:
             self._affix_row(body, a)
+        if 0 < n_rows < 4:
+            self._lbl(body, f"Only {n_rows} affix row{'s' if n_rows != 1 else ''} read. A gear tooltip normally shows "
+                            "four affixes plus the tempered roll, so a row was probably missed — switch the OCR read "
+                            "or paste corrected text before trusting this verdict.", size=8, color=AMBER,
+                      wrap=True).pack(anchor="w", pady=(2, 0))
 
         # --- gems (reference only)
         gems = ev.get("gems") or []
@@ -1567,6 +1588,9 @@ class ScannerApp:
         verdict = ev.get("verdict") or {}
         lines = [f"WW Gear Scanner — {item.get('name') or 'Unrecognized item'}",
                  f"{verdict.get('title', '')}: {verdict.get('sub', '')}"]
+        if item.get("slotSource") in ("layout", "name", "default"):
+            lines.append(f"Slot: {short_slot(item.get('slot'))} — inferred because the item-type line was not read. "
+                         "Confirm it in the scanner if that is wrong.")
         gi = ev.get("guideItem")
         if gi:
             lines.append(f"Matched guide item: {gi.get('name')} ({gi.get('guideSlot')})")

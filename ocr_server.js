@@ -82,6 +82,7 @@ function parseAndEvaluate(rawText, slotOverride) {
   const parsedResult = Parser.parseGear(rawText, { defaultSlot: slot || 'helm' });
   if (slot) {
     parsedResult.item.slot = slot;
+    parsedResult.item.slotSource = 'manual';
     parsedResult.item.naturalSlot = slot;
     parsedResult.item.compareSlot = slot;
   }

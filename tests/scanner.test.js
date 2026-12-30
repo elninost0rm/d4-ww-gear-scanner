@@ -557,8 +557,91 @@ test('explicit slot override re-evaluates the same tooltip against the new slot 
   assert.ok(/1 of 4 Boots top-four targets matched/.test(asBoots.verdict.sub));
 });
 
-console.log('Evaluator: weak items and fresh-drop temper handling');
-test('only off-slot partials gives a Weak fit; only least-important Phys/All mult gives Low priority', () => {
+console.log('Slot inference when the item-type line is unreadable');
+test('a ring whose type line was missed is scored as a ring, not defaulted to Helm', () => {
+  const r = report(`Anc Oial Ulnul Nie
+900 Item Power
+173 All Resist
++118 Strength [100 - 121]
++1,338 Maximum Life [1,226 - 1,450]
+x25% Critical Strike Damage Multiplier [13 - 25]%
+x11% Vulnerable Damage Multiplier [8 - 14]%
+Empty Socket`);
+  assert.strictEqual(r.item.slot, 'ring1');
+  assert.strictEqual(r.item.slotSource, 'layout');
+  assert.strictEqual(r.guide.key, 'rings');
+  assert.strictEqual(byLabel(r, 'Critical Strike Damage Multiplier').status, 'top');
+  assert.strictEqual(byLabel(r, 'Critical Strike Damage Multiplier').guideRank, 3);
+  assert.strictEqual(byLabel(r, 'Vulnerable Damage Multiplier').status, 'top');
+  assert.strictEqual(byLabel(r, 'Vulnerable Damage Multiplier').guideRank, 2);
+  assert.strictEqual(byLabel(r, 'Maximum Life').status, 'other');
+  assert.deepStrictEqual(missingIds(r), ['cdr', 'attackSpeed']);
+});
+
+test('the item-type line still wins when it is read', () => {
+  const r = report(`RING OF RED FUROR
+Ancestral Unique Ring
+900 Item Power
++118 Strength [100 - 121]
+x25% Critical Strike Damage Multiplier [13 - 25]%`);
+  assert.strictEqual(r.item.slot, 'ring1');
+  assert.strictEqual(r.item.slotSource, 'type');
+});
+
+test('an item name with a slot word is used when the type line is missing', () => {
+  const gloves = report(`Runic Gloves of Ferocity
+900 Item Power
+801 Armor
++200 Strength
++8.5% Critical Strike Chance
++9.5% Attack Speed
++450 Maximum Life`);
+  assert.strictEqual(gloves.item.slot, 'gloves');
+  assert.strictEqual(gloves.item.slotSource, 'name');
+  assert.strictEqual(gloves.guide.key, 'gloves');
+
+  const tibaults = report(`Tibault's Will
+900 Item Power
++242 Strength
++1,813 Maximum Life
++3,125 Armor
++5 Fury Regeneration
++2,250 Maximum Life`);
+  assert.strictEqual(tibaults.item.slot, 'pants');
+  assert.strictEqual(tibaults.item.slotSource, 'name');
+  assert.strictEqual(tibaults.guideItem.id, 'tibaults');
+});
+
+test('an amulet word in the tooltip keeps the jewelry guess as an amulet', () => {
+  const r = report(`Oial of the Deep
+900 Item Power
++500 All Resist
++16.0% Cooldown Reduction
+x20% Vulnerable Damage Multiplier
++10.0% Critical Strike Chance`);
+  assert.strictEqual(r.item.slot, 'ring1', 'no amulet word in this text, so jewelry defaults to a ring');
+
+  const named = report(`Amulet of the Deep
+900 Item Power
++500 All Resist
++16.0% Cooldown Reduction
+x20% Vulnerable Damage Multiplier
++10.0% Critical Strike Chance`);
+  assert.strictEqual(named.item.slot, 'amulet');
+  assert.strictEqual(named.guide.key, 'amulet');
+});
+
+test('an explicit slot override is recorded as manual and re-scores the same text', () => {
+  const r = report(`Anc Oial Ulnul Nie
+900 Item Power
++118 Strength [100 - 121]
+x25% Critical Strike Damage Multiplier [13 - 25]%`, 'helm');
+  assert.strictEqual(r.item.slot, 'helm');
+  assert.strictEqual(r.item.slotSource, 'manual');
+  assert.strictEqual(r.guide.key, 'helm');
+});
+
+console.log('Evaluator: weak items and fresh-drop temper handling');test('only off-slot partials gives a Weak fit; only least-important Phys/All mult gives Low priority', () => {
   const weak = report(WEAK_HELM);
   const offVuln = byLabel(weak, 'Vulnerable Damage Multiplier');
   assert.strictEqual(offVuln.status, 'partial');
