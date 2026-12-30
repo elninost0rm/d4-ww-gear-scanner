@@ -64,10 +64,12 @@ function scoreRead(parsedResult, evaluation, read) {
   // Icon glyphs and decorative fonts in the title read as punctuation; prefer cleaner titles.
   s -= ((parsedResult.item.name || '').match(/[^A-Za-z' \-]/g) || []).length * 2;
   s += Math.min(6, (read.confidence || 0) / 15);
-  const top = evaluation.affixes.filter(a => a.status === 'top').length;
+  const top = evaluation.affixes.filter(a => a.status === 'top' || a.status === 'global').length;
+  const listed = evaluation.affixes.filter(a => a.status === 'listed').length;
   const partial = evaluation.affixes.filter(a => a.status === 'partial').length;
-  const totalPriorities = evaluation.totals.length + evaluation.multipliers.filter(m => m.status === 'top').length;
-  s += top * 4 + partial * 1.5 + totalPriorities * 1.5;
+  const totalPriorities = evaluation.totals.length +
+    evaluation.multipliers.filter(m => m.status === 'top' || m.status === 'global').length;
+  s += top * 4 + listed * 1 + partial * 1.5 + totalPriorities * 1.5;
   return Math.round(s * 10) / 10;
 }
 

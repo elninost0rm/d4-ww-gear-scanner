@@ -37,7 +37,7 @@ from tkinter import filedialog, ttk  # noqa: E402
 from PIL import Image  # noqa: E402
 
 APP_NAME = "WW Gear Scanner"
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 CAPTURE_DIR = HERE / "captures"
 CONFIG_PATH = HERE / "config.json"
 SAMPLE_PATH = HERE / "assets" / "sample_gloves_tooltip.png"
@@ -75,6 +75,7 @@ RED_BG = "#2a1412"
 PURPLE = "#c99bec"
 PURPLE_BG = "#201526"
 BLUE = "#7dbfe8"
+BLUE_BG = "#13212b"
 LOW = "#a7968a"
 LOW_BG = "#211a16"
 
@@ -87,7 +88,10 @@ TONE = {
     "none": (LOW, LOW_BG, "NO READ"),
 }
 STATUS_STYLE = {
-    "top": (GREEN, GREEN_BG, "TOP"),
+    "top": (GREEN, GREEN_BG, "TOP 4"),
+    "global": (BLUE, BLUE_BG, "GLOBAL"),
+    "listed": (AMBER, AMBER_BG, "LISTED"),
+    "temper": (AMBER, AMBER_BG, "TEMPER"),
     "partial": (AMBER, AMBER_BG, "PARTIAL"),
     "low": (LOW, LOW_BG, "LOW"),
     "other": (FAINT, CARD2, "OTHER"),
@@ -1072,8 +1076,9 @@ class ScannerApp:
         self._lbl(body, "QUICK SCAN", size=9, color=GOLD, bold=True).pack(anchor="w")
         self._lbl(body, f"Hover gear. Press {hk}.", size=21, color=GOLD_BRIGHT, bold=True).pack(anchor="w", pady=(4, 6))
         self._lbl(body, "The overlay hides for a moment, captures only the tooltip under your mouse, "
-                        "reads it with OCR on this PC, and comes back with a fit verdict from the "
-                        "Whirlwind Barbarian Endgame Stat Priorities.", size=10, color=TEXT, wrap=True).pack(anchor="w")
+                        "reads it with OCR on this PC, and comes back with a fit verdict that blends the nine "
+                        "global Whirlwind Stat Priorities with the numbered Stat Priority list and Equipment-tab "
+                        "tooltip for the hovered slot.", size=10, color=TEXT, wrap=True).pack(anchor="w")
         steps = [
             ("1", "Use Windowed (Borderless) in Diablo IV. Exclusive fullscreen can capture as a black frame and hides overlays."),
             ("2", "Hover the item so the tooltip is open, then press " + hk + "."),
@@ -1106,17 +1111,20 @@ class ScannerApp:
         body = self._card()
         self._section_title(body, "How to read a scan")
         legend = [
-            (GREEN, GREEN_BG, "TOP", "On-slot priority. Counted toward the guide target."),
-            (AMBER, AMBER_BG, "PARTIAL", "Right stat, wrong slot, or ranks to a different skill. Shown, not a full hit."),
-            (LOW, LOW_BG, "LOW", "Only Physical / All Damage Multiplier, the least important of the three."),
-            (FAINT, CARD2, "OTHER", "Not one of the nine Stat Priorities. Still listed so nothing is hidden."),
+            (GREEN, GREEN_BG, "TOP 4", "In this slot's numbered top-four guide list. Counts as a full hit in the fit verdict."),
+            (BLUE, BLUE_BG, "GLOBAL", "One of the nine global Stat Priorities, even when the slot list does not name it. Also a full hit."),
+            (AMBER, AMBER_BG, "LISTED", "Listed lower (#5+) on this slot's guide list. Shown as a contribution, but not a top-four fit hit."),
+            (AMBER, AMBER_BG, "TEMPER", "The guide's recommended temper for this slot. Fresh drops are untempered, so it never counts in the verdict."),
+            (LOW, LOW_BG, "PARTIAL / LOW", "Off-slot restricted multiplier, another skill's ranks, or least-important Phys/All mult where not listed. Not counted."),
+            (FAINT, CARD2, "OTHER", "Not in this slot's list or the nine global priorities. Still shown so nothing is hidden."),
         ]
         for fg, bg, word, desc in legend:
             row = tk.Frame(body, bg=CARD)
             row.pack(fill="x", pady=(0, 6))
-            tk.Label(row, text=word, bg=bg, fg=fg, font=(self.f_bold, 8), padx=6, pady=2, width=8).pack(side="left", anchor="n")
-            self._lbl(row, desc, size=9, color=MUTED, wrap=True, bg=CARD).pack(side="left", fill="x", expand=True, padx=(8, 0))
-        self._lbl(body, "Tempered 5th affixes are flagged and still counted on this card; fresh drops are untempered. "
+            tk.Label(row, text=word, bg=bg, fg=fg, font=(self.f_bold, 8), padx=6, pady=2, width=12).pack(side="left", anchor="n")
+            self._lbl(row, desc, size=9, color=MUTED, wrap=True, bg=CARD, wraplength=440).pack(side="left", fill="x", expand=True, padx=(8, 0))
+        self._lbl(body, "Ranks 1–4 on a slot's guide list are treated as needed rolls; #5+ are secondary. The 5th affix on a "
+                        "tooltip is flagged as the tempered roll and is excluded from the verdict and fresh-drop totals. "
                         "Gems are never counted. Guide targets are character totals — a single item only contributes to them.",
                   size=9, color=FAINT, wrap=True).pack(anchor="w", pady=(2, 0))
 
@@ -1212,47 +1220,40 @@ class ScannerApp:
             self._lbl(slot_row, "Auto-detected. Change it if OCR misread the item type.", size=8, color=FAINT,
                       bg=CARD, wrap=True).pack(side="left", fill="x", expand=True)
 
-        contrib = []
-        for t in ev.get("totals") or []:
-            contrib.append({"name": t.get("name"), "valueText": t.get("valueText"), "rank": t.get("rank"),
-                            "id": t.get("id"), "tempered": t.get("tempered"), "kind": "stat"})
-        for m in ev.get("multipliers") or []:
-            if m.get("status") == "top":
-                contrib.append({"name": m.get("name"), "valueText": m.get("valueText"), "rank": m.get("rank"),
-                                "id": m.get("id"), "tempered": m.get("tempered"), "kind": "mult"})
-        contrib.sort(key=lambda c: (c.get("rank") or 99, c.get("name") or ""))
+        contrib = list(ev.get("contributions") or [])
 
         inset = tk.Frame(body, bg=INSET, highlightbackground=BORDER_SOFT, highlightthickness=1)
         inset.pack(fill="x")
         pad = tk.Frame(inset, bg=INSET)
         pad.pack(fill="x", padx=10, pady=8)
-        self._lbl(pad, "COUNTS TOWARD THE GUIDE'S TARGETS", size=8, color=GOLD, bold=True, bg=INSET).pack(anchor="w", pady=(0, 4))
+        self._lbl(pad, "COUNTS TOWARD THE GUIDE'S TARGETS  ·  FRESH DROP, NO TEMPERED ROLL", size=8, color=GOLD,
+                  bold=True, bg=INSET).pack(anchor="w", pady=(0, 4))
         if contrib:
             for c in contrib:
                 block = tk.Frame(pad, bg=INSET)
                 block.pack(fill="x", pady=(2, 1))
                 row = tk.Frame(block, bg=INSET)
                 row.pack(fill="x")
-                self._lbl(row, c["name"] or "", size=10, color=TEXT, bg=INSET).pack(side="left")
-                val = c["valueText"] or ""
+                self._lbl(row, c.get("name") or "", size=10, color=TEXT, bg=INSET).pack(side="left")
+                val = c.get("valueText") or ""
                 self._lbl(row, val, size=11, color=GOLD_BRIGHT, bold=True, bg=INSET).pack(side="right")
                 extra = []
-                if c.get("rank"):
-                    extra.append(f"P#{c['rank']}")
-                target = self._target_for(c.get("id"), c.get("rank"))
+                if c.get("tag"):
+                    extra.append(c["tag"])
+                target = c.get("target") or self._target_for(c.get("id"), c.get("rank"))
                 if target:
                     extra.append(f"character target {target}")
-                if c["kind"] == "mult":
+                if c.get("kind") == "mult":
                     extra.append("multiplier priority")
-                if c.get("tempered"):
-                    extra.append("includes tempered roll")
+                if c.get("status") == "listed":
+                    extra.append("lower-listed — not a top-four fit hit")
                 if extra:
                     self._lbl(block, "  ·  ".join(extra), size=8, color=FAINT, bg=INSET, wrap=True).pack(anchor="w")
         else:
-            self._lbl(pad, "No on-slot priority totals. The affixes are still explained row by row below.", size=9,
-                      color=MUTED, bg=INSET, wrap=True).pack(anchor="w")
-        self._lbl(pad, "These are this item's contributions, not your character totals. Gems are excluded.", size=8,
-                  color=FAINT, bg=INSET, wrap=True).pack(anchor="w", pady=(6, 0))
+            self._lbl(pad, "No fresh-drop top-four, global or listed contributions were detected. The affixes are still "
+                           "explained row by row below.", size=9, color=MUTED, bg=INSET, wrap=True).pack(anchor="w")
+        self._lbl(pad, "These are this item's contributions, not your character totals. The tempered 5th roll and gems "
+                       "are excluded.", size=8, color=FAINT, bg=INSET, wrap=True).pack(anchor="w", pady=(6, 0))
 
         # --- affix rows
         body = self._card()
@@ -1280,23 +1281,61 @@ class ScannerApp:
 
         # --- missing for slot
         body = self._card()
-        slot = short_slot(item.get("slot")).lower()
-        self._section_title(body, f"Not on this item  ·  usual {slot} targets")
+        guide_info = ev.get("guide") or {}
+        guide_title = guide_info.get("title") or short_slot(item.get("slot"))
+        self._section_title(
+            body, f"Not on this item  ·  {guide_title} top-four targets",
+            right_text="matched exact guide item" if guide_info.get("itemSpecific") else None)
         missing = ev.get("missing") or []
         if missing:
             for m in missing:
-                row = tk.Frame(body, bg=CARD)
-                row.pack(fill="x", pady=2)
-                tk.Label(row, text=f"P#{m.get('rank')}", bg=CARD2, fg=GOLD, font=(self.f_bold, 8), padx=6, pady=1, width=4).pack(side="left")
+                block = tk.Frame(body, bg=CARD)
+                block.pack(fill="x", pady=(0, 5))
+                row = tk.Frame(block, bg=CARD)
+                row.pack(fill="x")
+                badge = m.get("badge") or ("TOP 4" if not m.get("isGlobal") else f"P#{m.get('globalRank')}")
+                tk.Label(row, text=badge, bg=CARD2, fg=GOLD if not m.get("isGlobal") else BLUE,
+                         font=(self.f_bold, 8), padx=5, pady=1, width=6).pack(side="left")
                 self._lbl(row, m.get("fullName") or m.get("name") or "", size=10, color=TEXT, bg=CARD).pack(side="left", padx=(8, 0))
-                target = self._target_for(m.get("id"), m.get("rank"))
+                target = m.get("characterTarget") or ""
                 if target:
-                    self._lbl(row, f"character target {target}", size=8, color=FAINT, bg=CARD).pack(side="right")
-            self._lbl(body, "Missing just means it is not printed on this item. Those stats can come from other slots, "
-                            "charms, paragon, skills or runes.", size=8, color=FAINT, wrap=True).pack(anchor="w", pady=(5, 0))
+                    self._lbl(row, f"target {target}", size=8, color=FAINT, bg=CARD).pack(side="right")
+                if m.get("temperedOnly"):
+                    self._lbl(row, "printed only as tempered 5th", size=8, color=AMBER, bg=CARD).pack(side="right", padx=(0, 8))
+                src = m.get("sourcesText") or ""
+                if src:
+                    self._lbl(block, f"Guide source: {src}", size=8, color=FAINT, bg=CARD, wrap=True).pack(
+                        anchor="w", padx=(0, 0), pady=(1, 0))
+            self._lbl(body, "Missing means the stat is not printed as a fresh (non-tempered) roll on this item. "
+                            "Other slots, charms, paragon, skills or runes can still supply it.",
+                      size=8, color=FAINT, wrap=True).pack(anchor="w", pady=(4, 0))
         else:
-            self._lbl(body, "This item shows every priority the guide normally looks for on this slot.", size=9,
+            self._lbl(body, f"This fresh item shows every top-four target the guide lists for {guide_title}.", size=9,
                       color=GREEN, wrap=True).pack(anchor="w")
+
+        # --- exact guide item's Equipment-tab tooltip
+        gi = ev.get("guideItem")
+        if gi:
+            body = self._card()
+            self._section_title(body, "Guide's Equipment-tab tooltip",
+                                right_text=f"{gi.get('guideSlot', '')}  ·  {gi.get('type', '')}".strip(" ·"))
+            self._lbl(body, gi.get("name") or "", size=11, color=GOLD_BRIGHT, bold=True, bg=CARD, wrap=True).pack(
+                anchor="w", pady=(0, 5))
+            tip_box = tk.Frame(body, bg=INSET, highlightbackground=BORDER_SOFT, highlightthickness=1)
+            tip_box.pack(fill="x")
+            for line in gi.get("tooltipStats") or []:
+                is_tempered = "(tempered)" in str(line)
+                text = str(line).replace(" (tempered)", "")
+                r = tk.Frame(tip_box, bg=INSET)
+                r.pack(fill="x", padx=9, pady=2)
+                tk.Label(r, text="◆", bg=INSET, fg=GOLD, font=(self.f_ui, 7)).pack(side="left", anchor="n", padx=(0, 6), pady=(2, 0))
+                self._lbl(r, text, size=9, color=MUTED, bg=INSET, wrap=True).pack(side="left", fill="x", expand=True)
+                if is_tempered:
+                    tk.Label(r, text="TEMPERED", bg=AMBER_BG, fg=AMBER, font=(self.f_bold, 7), padx=5, pady=1).pack(
+                        side="right", padx=(6, 0))
+            if gi.get("tip"):
+                self._lbl(body, f"Author note: {gi['tip']}", size=9, color=MUTED, wrap=True, bg=CARD).pack(
+                    anchor="w", pady=(6, 0))
 
         # --- guide notes for this slot
         notes = []
@@ -1338,34 +1377,45 @@ class ScannerApp:
 
     def _affix_row(self, parent, a: dict) -> None:
         status = a.get("status") or "other"
-        s_fg, s_bg, s_word = STATUS_STYLE.get(status, STATUS_STYLE["other"])
+        s_fg, s_bg, _ = STATUS_STYLE.get(status, STATUS_STYLE["other"])
         rank = a.get("priorityRank")
+        guide_rank = a.get("guideRank")
         if status == "top":
-            badge = f"TOP  P#{rank}"
+            badge = f"TOP 4  #{guide_rank}" if guide_rank else "TOP 4"
+            if rank:
+                badge += f"  P#{rank}"
+        elif status == "global":
+            badge = f"GLOBAL  P#{rank}" if rank else "GLOBAL"
+        elif status == "listed":
+            badge = f"LISTED  #{guide_rank}" if guide_rank else "LISTED"
+        elif status == "temper":
+            badge = "TEMPER"
         elif status == "partial":
-            badge = f"PARTIAL  P#{rank}"
+            badge = f"PARTIAL  P#{rank}" if rank else "PARTIAL"
         elif status == "low":
-            badge = f"LOW  P#{rank}"
+            badge = f"LOW  P#{rank}" if rank else "LOW"
         else:
             badge = "OTHER"
+        strong = status in ("top", "global")
 
         row = tk.Frame(parent, bg=CARD2, highlightbackground=BORDER_SOFT, highlightthickness=1)
         row.pack(fill="x", pady=(0, 6))
         top = tk.Frame(row, bg=CARD2)
         top.pack(fill="x", padx=9, pady=(7, 2))
         tk.Label(top, text=badge, bg=s_bg, fg=s_fg, font=(self.f_bold, 8), padx=6, pady=2).pack(side="left", anchor="w")
-        self._lbl(top, a.get("label") or "", size=10, color=TEXT if status in ("top", "partial") else MUTED,
-                  bold=status == "top", bg=CARD2).pack(side="left", padx=(8, 0))
+        self._lbl(top, a.get("label") or "", size=10, color=TEXT if status != "other" else MUTED,
+                  bold=strong, bg=CARD2).pack(side="left", padx=(8, 0))
         val = a.get("valueText") or ""
-        self._lbl(top, val, size=11, color=GOLD_BRIGHT if status in ("top", "partial") else MUTED, bold=True, bg=CARD2).pack(side="right")
+        self._lbl(top, val, size=11, color=GOLD_BRIGHT if strong else (TEXT if status != "other" else MUTED),
+                  bold=True, bg=CARD2).pack(side="right")
         if a.get("tempered"):
             tk.Label(top, text="TEMPERED", bg=AMBER_BG, fg=AMBER, font=(self.f_bold, 7), padx=5, pady=2).pack(side="right", padx=(0, 8))
         if status == "other":
             note = a.get("note") or ""
         else:
             note = a.get("slotNote") or a.get("note") or ""
-        if a.get("tempered"):
-            note = ("Tempered 5th roll — counted on this card, but fresh drops are untempered. " + note).strip()
+        if a.get("tempered") and "Tempered 5th roll" not in note:
+            note = ("Tempered 5th roll — not counted in the fit verdict or fresh-drop totals; fresh drops are untempered. " + note).strip()
         if note:
             self._lbl(row, note, size=8, color=MUTED if status != "other" else FAINT, wrap=True, bg=CARD2).pack(
                 anchor="w", padx=10, pady=(0, 7))
@@ -1517,25 +1567,36 @@ class ScannerApp:
         verdict = ev.get("verdict") or {}
         lines = [f"WW Gear Scanner — {item.get('name') or 'Unrecognized item'}",
                  f"{verdict.get('title', '')}: {verdict.get('sub', '')}"]
+        gi = ev.get("guideItem")
+        if gi:
+            lines.append(f"Matched guide item: {gi.get('name')} ({gi.get('guideSlot')})")
         if ev.get("mythic"):
             lines.append(f"Mythic priority #{ev['mythic']['order']}: {ev['mythic']['name']}")
         lines.append("")
         for a in ev.get("affixes") or []:
             flag = a.get("statusLabel") or a.get("status")
-            extra = " [TEMPERED]" if a.get("tempered") else ""
+            extra = " [TEMPERED — not counted]" if a.get("tempered") else ""
             lines.append(f"  {flag}: {a.get('label')} {a.get('valueText')}{extra}")
-        if ev.get("totals"):
+        contrib = ev.get("contributions") or []
+        if contrib:
             lines.append("")
-            lines.append("Counts toward targets: " + ", ".join(f"{t['name']} {t['valueText']}" for t in ev["totals"]))
-        top_m = [m for m in ev.get("multipliers") or [] if m.get("status") == "top"]
-        for m in top_m:
-            lines.append(f"  multiplier: {m['name']} {m['valueText']}")
+            lines.append("Counts toward targets (fresh drop, no tempered roll):")
+            for c in contrib:
+                target = f", target {c['target']}" if c.get("target") else ""
+                lines.append(f"  {c.get('tag', '')}: {c.get('name')} {c.get('valueText')}{target}")
         if ev.get("missing"):
-            lines.append("Not on this item: " + ", ".join(f"P#{m['rank']} {m['fullName']}" for m in ev["missing"]))
+            lines.append("Not on this item: " + ", ".join(
+                f"{m.get('badge', '')} {m.get('fullName')}{' (tempered 5th only)' if m.get('temperedOnly') else ''}".strip()
+                for m in ev["missing"]))
+        else:
+            lines.append("Not on this item: none — all listed top-four targets are present as fresh rolls.")
+        if gi and gi.get("tooltipStats"):
+            lines.append("Guide's Equipment-tab tooltip: " + "; ".join(gi["tooltipStats"]))
         if ev.get("gems"):
             lines.append("Gems (not counted): " + "; ".join(g.replace("Socketed gem:", "").strip() for g in ev["gems"]))
         lines.append("")
-        lines.append("Compared with Maxroll Whirlwind Barbarian Endgame Stat Priorities (Season 16).")
+        lines.append("Compared with Maxroll Whirlwind Barbarian Endgame Stat Priorities (Season 16), "
+                     "per-slot Stat Priority lists and Equipment-tab tooltips.")
         self._copy_text("\n".join(lines))
 
     def copy_ocr_text(self) -> None:
@@ -1586,6 +1647,86 @@ class ScannerApp:
             self._priority_card(body, p)
         self._lbl(body, "Targets are character totals, not single-item rolls. Use the Scan view to see what the hovered item "
                         "contributes to each one.", size=8, color=FAINT, wrap=True).pack(anchor="w", pady=(2, 0))
+
+        # How the blended evaluation works
+        body = self._card(border=GOLD_DARK)
+        self._section_title(body, "How the scanner blends the goals")
+        for text in (
+            "Global: the nine Stat Priorities above apply to any gear affix, with the author's off-slot "
+            "multiplier and other-skill-rank notes. A global hit counts in the fit verdict.",
+            "Per slot: the numbered Stat Priority list for the hovered item's slot is layered on top. "
+            "Ranks 1–4 are treated as needed top-four rolls and also count as full fit hits.",
+            "Cumulative: a stat listed in ranks 1–4 on any guide piece for that slot counts there too "
+            "(for example Maximum Life on Helm, Chest, Pants, Boots and all four guide weapons).",
+            "Lower listed ranks (#5+) are shown as contributions, not top-four fit hits. The hammer row is "
+            "the recommended temper; the tempered 5th roll on a tooltip is flagged and never counted in the "
+            "fresh-drop verdict or totals.",
+        ):
+            self._bullet(body, text)
+
+        # Cumulative tally: how often a stat sits in the numbered top four across every guide piece
+        items = prof.get("guideItems") or []
+        cum = [c for c in (prof.get("cumulative") or []) if (c.get("top4Count") or 0) > 0]
+        if cum:
+            body = self._card(border=GOLD_DARK)
+            self._section_title(body, "Counted across every guide item  ·  ranks 1–4 only",
+                                right_text=f"{prof.get('topFourTotal') or len(items)} guide pieces")
+            self._lbl(body, "This is the cumulative check. A stat that appears in ranks 1–4 on several guide pieces "
+                            "is treated as needed for those slots, even when it is not one of the nine global Stat "
+                            "Priorities. Maximum Life is the clearest example: it is a top-four roll on most of the "
+                            "Equipment tab, so it counts as a hit on every slot that lists it.", size=9, color=MUTED,
+                      wrap=True).pack(anchor="w", pady=(0, 8))
+            for c in cum:
+                row = tk.Frame(body, bg=CARD2, highlightbackground=BORDER_SOFT, highlightthickness=1)
+                row.pack(fill="x", pady=(0, 6))
+                top = tk.Frame(row, bg=CARD2)
+                top.pack(fill="x", padx=9, pady=(6, 2))
+                count = tk.Label(top, text=f"{c.get('top4Count')}×", bg=GREEN_BG, fg=GREEN, font=(self.f_bold, 8),
+                                 padx=6, pady=2)
+                count.pack(side="left", anchor="n")
+                self._lbl(top, c.get("name") or "", size=10, color=TEXT, bold=True, bg=CARD2).pack(side="left", padx=(8, 0))
+                grank = c.get("globalRank")
+                self._lbl(top, f"Global P#{grank}" if grank else "Not a global priority", size=8,
+                          color=(BLUE if grank else FAINT), bg=CARD2).pack(side="right")
+                bits = []
+                for s in c.get("sources") or []:
+                    if s.get("tempered"):
+                        continue
+                    if (s.get("rank") or 99) > 4:
+                        continue
+                    bits.append(f"{s.get('guideSlot') or s.get('item')} #{s.get('rank')}")
+                if bits:
+                    self._lbl(row, "Top-four on: " + ", ".join(bits), size=8, color=MUTED, wrap=True,
+                              bg=CARD2).pack(anchor="w", padx=10, pady=(0, 2))
+                tail = []
+                if c.get("secondaryCount"):
+                    tail.append(f"listed #5+ on {c['secondaryCount']} piece{'s' if c['secondaryCount'] != 1 else ''}")
+                if c.get("temperedCount"):
+                    tail.append(f"recommended temper on {c['temperedCount']}")
+                if tail:
+                    self._lbl(row, "Also " + "  ·  ".join(tail), size=8, color=FAINT, bg=CARD2).pack(
+                        anchor="w", padx=10, pady=(0, 6))
+
+        # Per-slot numbered lists + Equipment-tab tooltip stats
+        if items:
+            body = self._card()
+            self._section_title(body, "Equipment tab  ·  every guide item",
+                                right_text="↑ masterwork  ·  T = temper target")
+            self._lbl(body, "Each card is what the guide lists for that exact item. Ranks 1–4 (green) are treated as "
+                            "needed for the slot; #5+ are secondary; the T row is the recommended temper. The tooltip "
+                            "lines below each list are the stats the guide's own selected item shows on Maxroll.",
+                      size=9, color=MUTED, wrap=True).pack(anchor="w", pady=(0, 8))
+            group_titles = [
+                ("helm", "HELM"), ("chest", "CHEST"), ("gloves", "GLOVES"), ("pants", "PANTS"),
+                ("boots", "BOOTS"), ("amulet", "AMULET"), ("rings", "RINGS"), ("weapons", "WEAPONS"),
+            ]
+            for gkey, gtitle in group_titles:
+                g_items = [it for it in items if it.get("group") == gkey]
+                if not g_items:
+                    continue
+                tk.Label(body, text=gtitle, bg=BG, fg=GOLD, font=(self.f_bold, 8), padx=0, pady=2).pack(anchor="w", pady=(4, 4))
+                for it in g_items:
+                    self._guide_item_card(body, it)
 
         # Mythics
         mythics = sorted(prof.get("mythics") or [], key=lambda m: m.get("order") or 99)
@@ -1667,6 +1808,70 @@ class ScannerApp:
         foot.pack(fill="x", padx=18, pady=(0, 16))
         self._lbl(foot, "The guide can change with a patch. This snapshot says when it was captured; re-check Maxroll after major updates.",
                   size=8, color=FAINT, wrap=True, bg=BG).pack(anchor="w")
+
+    def _guide_item_card(self, parent, it: dict) -> None:
+        bg = CARD2
+        box = tk.Frame(parent, bg=bg, highlightbackground=BORDER_SOFT, highlightthickness=1)
+        box.pack(fill="x", pady=(0, 8))
+        pad = tk.Frame(box, bg=bg)
+        pad.pack(fill="x", padx=10, pady=8)
+        top = tk.Frame(pad, bg=bg)
+        top.pack(fill="x")
+        tk.Label(top, text=it.get("guideSlot") or "", bg=GOLD_DARK, fg=GOLD, font=(self.f_bold, 8),
+                 padx=6, pady=2).pack(side="left", anchor="n")
+        self._lbl(top, it.get("name") or "", size=10, color=GOLD_BRIGHT, bold=True, bg=bg, wrap=True).pack(
+            side="left", padx=(8, 0))
+        if it.get("type"):
+            self._lbl(top, it.get("type") or "", size=8, color=FAINT, bg=bg).pack(side="right", anchor="n")
+
+        for row in it.get("rows") or []:
+            r = tk.Frame(pad, bg=bg)
+            r.pack(fill="x", pady=1)
+            unique = bool(row.get("unique"))
+            rank = row.get("rank")
+            core = isinstance(rank, int) and rank <= 4
+            tag = "★" if unique else f"#{rank}"
+            tk.Label(r, text=tag, bg=bg, fg=(PURPLE if unique else (GREEN if core else MUTED)),
+                     font=(self.f_bold, 8), width=3, anchor="w").pack(side="left", anchor="n")
+            self._lbl(r, row.get("label") or "", size=9, color=(MUTED if unique else TEXT), bg=bg).pack(side="left", padx=(4, 0))
+            marks = []
+            if unique:
+                marks.append("item power")
+            elif core:
+                marks.append("needed")
+            else:
+                marks.append("secondary")
+            if row.get("mw"):
+                marks.append("↑ masterwork priority")
+            tk.Label(r, text="  ·  ".join(marks), bg=bg, fg=(GREEN if core and not unique else FAINT),
+                     font=(self.f_ui, 8)).pack(side="right")
+
+        tmp = it.get("tempered") or {}
+        if tmp.get("label"):
+            r = tk.Frame(pad, bg=bg)
+            r.pack(fill="x", pady=1)
+            tk.Label(r, text="T", bg=AMBER_BG, fg=AMBER, font=(self.f_bold, 8), width=2).pack(side="left", anchor="w")
+            self._lbl(r, f"Temper target: {tmp.get('label')}", size=9, color=AMBER, bg=bg).pack(side="left", padx=(5, 0))
+
+        stats = it.get("tooltipStats") or []
+        if stats:
+            tbox = tk.Frame(pad, bg=INSET, highlightbackground=BORDER_SOFT, highlightthickness=1)
+            tbox.pack(fill="x", pady=(6, 0))
+            tk.Label(tbox, text="EQUIPMENT-TAB TOOLTIP", bg=INSET, fg=FAINT, font=(self.f_bold, 7),
+                     padx=8, pady=3).pack(anchor="w")
+            for line in stats:
+                is_tempered = "(tempered)" in str(line)
+                text = str(line).replace(" (tempered)", "")
+                r = tk.Frame(tbox, bg=INSET)
+                r.pack(fill="x", padx=8, pady=1)
+                tk.Label(r, text="◆", bg=INSET, fg=GOLD, font=(self.f_ui, 7)).pack(side="left", anchor="n", padx=(0, 5), pady=(2, 0))
+                self._lbl(r, text, size=8, color=MUTED, bg=INSET, wrap=True).pack(side="left", fill="x", expand=True)
+                if is_tempered:
+                    tk.Label(r, text="TEMPERED", bg=AMBER_BG, fg=AMBER, font=(self.f_bold, 7), padx=4, pady=0).pack(
+                        side="right", padx=(5, 0))
+
+        if it.get("tip"):
+            self._lbl(pad, f"Author note: {it['tip']}", size=8, color=MUTED, wrap=True, bg=bg).pack(anchor="w", pady=(6, 0))
 
     def _priority_card(self, parent, p: dict) -> None:
         rank = p.get("rank")
