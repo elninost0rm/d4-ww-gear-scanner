@@ -105,6 +105,29 @@
   function valueText(raw, opts) {
     opts = opts || {};
     const stripped = stripRanges(raw);
+    if (opts.value != null && isFinite(Number(opts.value))) {
+      // Use the parser's value: OCR junk before the marker ("| 2 x29% …") must not become the roll.
+      // Re-use the raw token when it matches so formatting ("6.0%", "1,550") is preserved.
+      const want = Number(opts.value);
+      const tokens = stripped.match(/[+-]?\d[\d,]*(?:\.\d+)?%?/g) || [];
+      let token = null;
+      for (const tok of tokens) {
+        const n = parseFloat(tok.replace(/[,%]/g, ''));
+        if (isFinite(n) && Math.abs(n - want) < 1e-6) { token = tok; break; }
+      }
+      if (token) {
+        const pctTok = /%$/.test(token);
+        const n = token.replace(/%$/, '').replace(/^[+-]\s*/, '');
+        if (opts.multiplier) return 'x' + n + '%';
+        if (opts.addPlus === false) return n + (pctTok ? '%' : '');
+        return '+' + n + (pctTok ? '%' : '');
+      }
+      const n = fmtNum(opts.value);
+      const pct = /%/.test(stripped);
+      if (opts.multiplier) return 'x' + n + '%';
+      if (opts.addPlus === false) return n + (pct ? '%' : '');
+      return '+' + n + (pct ? '%' : '');
+    }
     const m = stripped.match(/([+-]?)\s*(\d[\d,]*(?:\.\d+)?)\s*(%?)/);
     if (!m) return '';
     const n = m[2], pct = m[3] === '%';
@@ -419,10 +442,11 @@
         status = 'temper';
       }
 
-      const value = rawNumber(raw);
+      const parsedValue = rec.c && rec.c.ok && rec.c.value != null ? rec.c.value : null;
+      const value = parsedValue != null ? parsedValue : rawNumber(raw);
       const multiplier = (p && (globalId === 'critDamageMult' || globalId === 'vulnerableMult' || globalId === 'physAllMult')) ||
         (ident.kind === 'multiplier' && key === 'physAllMult');
-      const vt = valueText(raw, { multiplier });
+      const vt = valueText(raw, { multiplier, value: parsedValue });
       let label;
       if (p) label = ident.labelOverride || p.name;
       else if (key === 'critDamage') label = 'Critical Strike Damage';

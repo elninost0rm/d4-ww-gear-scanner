@@ -79,6 +79,11 @@
     // ("e +139 Strength", "o 8.5% Critical Strike Chance"). Drop it, but never drop
     // an explicit x/X multiplier marker ("x 20% damage").
     t = t.replace(/^(?![xX]\b)[a-z]{1,3}\s+(?=[+\-]?\d)/, '').trim();
+    // Same for a stray digit before a multiplier marker ("2 x29% Vulnerable …"): an affix never
+    // starts with a bare number followed by "x<number>%".
+    t = t.replace(/^\d{1,2}\s+(?=[xX]\s*\d)/, '').trim();
+    // A stray glyph may also sit right in front of the marker ("2 x29%" -> handled above,
+    // "= x29%" / "| x29%" already removed by the first rule).
     return t;
   }
   function stripOcrJunk(line) {
@@ -101,6 +106,15 @@
         const closes = (line.match(/[\])]/g) || []).length;
         const nextLooksLikeRangeTail = next.length <= 26 && /^[\d.,|+\-\s\])%]+$/.test(next) && /\d/.test(next) && /[\])%]/.test(next);
         if (opens > closes && nextLooksLikeRangeTail) {
+          line += ' ' + next;
+          i++;
+          continue;
+        }
+        // A range on its own line ("[16 - 28]%") belongs to the affix above it. D4 wraps the roll
+        // range onto a second line whenever the affix name is long.
+        const nextIsBareRange = next.length <= 20 &&
+          /^[\[(]\s*[+-]?\d[\d.,]*\s*-\s*[+-]?\d[\d.,]*\s*[\])\s]*%?$/.test(next);
+        if (!(opens > closes) && nextIsBareRange) {
           line += ' ' + next;
           i++;
           continue;
@@ -500,9 +514,12 @@
       // effect is almost always a wrapped OCR item-name line or stray noise — keep it as a name candidate.
       if (seenMeta || i > 0) {
         const words = clean.split(/\s+/).filter(Boolean).length;
-        const clearlyAspect = /:\s*$/.test(clean) || /\[x\]|\[\+\]|%\s*\[x\]/i.test(clean) || words >= 7;
-        if (!parsed.affixes.length && !clearlyAspect) {
-          if (i <= 3 && nameCandidates.length < 2) nameCandidates.push(cleanGearName(clean));
+        const clearlyAspect = /:\s*$/.test(clean) || /\[x\]|\[\+\]|%\s*\[x\]/i.test(clean) ||
+          words >= 7 || /[.!?]$/.test(clean);
+        if (!clearlyAspect) {
+          // Not an affix and not aspect prose. Treat it as OCR noise instead of letting it open
+          // the aspect block, which would swallow every affix after it.
+          if (!parsed.affixes.length && i <= 3 && nameCandidates.length < 2) nameCandidates.push(cleanGearName(clean));
           consumed.add(i);
           continue;
         }

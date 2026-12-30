@@ -557,8 +557,72 @@ test('explicit slot override re-evaluates the same tooltip against the new slot 
   assert.ok(/1 of 4 Boots top-four targets matched/.test(asBoots.verdict.sub));
 });
 
-console.log('Slot inference when the item-type line is unreadable');
-test('a ring whose type line was missed is scored as a ring, not defaulted to Helm', () => {
+console.log('OCR robustness: real tooltip noise');
+test('real amulet OCR: a junk-prefixed multiplier and a range on its own line still yield all four affixes', () => {
+  const r = report(`| M@NUMENTAL     écuaé i
+Ancestral Rare Amulet                   Ee
+900 Item Power
+25 (# +25) Quality
+
+       288 All Resist (-2.1% Toughness)
+
+• +9.8% Critical Strike Chance [6.5 -
+|           8.5]%
+|        2 x29% Vulnerable Damage Multiplier
+[16 - 28]%
+| • 10.0% Cooldown Reduction [5.0 -
+8.0]%
+@ +4 to All Skills [2 - 4]
+     (Empty Socket
+Requires Level 70
+
+|                                                  Account Bound
+
+                                       Sell Value: 14,789 #
+
+                                                   Tempers: 3/3
+
+   "• Select
+
+  Compare                                                  |
+
+  Unmark Item`);
+  assert.strictEqual(r.item.slot, 'amulet');
+  assert.strictEqual(r.item.slotSource, 'type');
+  assert.strictEqual(r.affixes.length, 4);
+  assert.deepStrictEqual(r.affixes.map(a => a.label),
+    ['Critical Strike Chance', 'Vulnerable Damage Multiplier', 'Cooldown Reduction', 'Skill Ranks: All Skills']);
+  assert.strictEqual(r.affixes[1].valueText, 'x29%', 'the stray "2" before x29% must not become the roll');
+  assert.strictEqual(r.affixes[1].status, 'top');
+  assert.strictEqual(r.affixes[1].guideRank, 2);
+  assert.strictEqual(r.affixes[2].status, 'top');
+  assert.strictEqual(r.affixes[2].guideRank, 1);
+  assert.strictEqual(r.affixes[3].status, 'global');
+  assert.strictEqual(r.affixes[3].tempered, false);
+  assert.deepStrictEqual(missingIds(r), ['critDamageMult']);
+  assert.strictEqual(r.verdict.title, 'Strong fit');
+  assert.ok(/3 of 4 Amulet top-four targets matched/.test(r.verdict.sub));
+  assert.ok(!/Vulnerable Damage Multiplier/.test(r.item.aspectText || ''),
+    'the aspect block must not swallow affix lines');
+});
+
+test('an unrecognized line after the affixes does not open the aspect block and swallow the rest', () => {
+  const r = report(`Test Ring
+Ancestral Legendary Ring
+900 Item Power
++6.0% Critical Strike Chance
+7 x25% Vulnerable Damage Multiplier
++16.0% Cooldown Reduction
++12.5% Attack Speed`);
+  assert.strictEqual(r.affixes.length, 4);
+  assert.strictEqual(byLabel(r, 'Vulnerable Damage Multiplier').valueText, 'x25%');
+  assert.strictEqual(byLabel(r, 'Cooldown Reduction').status, 'top');
+  assert.strictEqual(byLabel(r, 'Attack Speed').status, 'top');
+  assert.strictEqual(r.verdict.title, 'Strong fit');
+  assert.deepStrictEqual(missingIds(r), ['critDamageMult']);
+});
+
+console.log('Slot inference when the item-type line is unreadable');test('a ring whose type line was missed is scored as a ring, not defaulted to Helm', () => {
   const r = report(`Anc Oial Ulnul Nie
 900 Item Power
 173 All Resist

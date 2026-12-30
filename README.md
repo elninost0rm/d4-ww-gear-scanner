@@ -102,6 +102,21 @@ roll never counts, because a fresh drop does not have it.
   Gohr's, Earthstriker's, Heavenly Strength, Crushing, Warpath, Elemental Fate) is scored against its
   own numbered list instead of a generic weapon/jewelry union. Unknown items fall back to the slot.
 
+### OCR robustness
+
+Real tooltips wrap long affix names, so the roll range often lands on the next line, and OCR adds
+bullets, stray digits or glyphs in front of the value. The parser handles the cases that showed up in
+live captures:
+
+- a range on its own line (`[16 - 28]%`) is folded back into the affix above it;
+- junk before the marker (`| 2 x29% Vulnerable Damage Multiplier`) is stripped, and the displayed
+  roll comes from the parsed value, so it reads `x29%` and not `x2%`;
+- an unrecognized line after the affixes is treated as noise instead of opening the "aspect" block,
+  which previously swallowed every later affix row;
+- "+4 to All Skills" is read as Skill Ranks, not as a modeled stat the parser has to drop.
+
+If a row is still missed, the card warns you when fewer than four affix rows were read.
+
 ### Slot override
 
 OCR usually reads the item type line ("Ancestral Legendary Gloves", "Unique Ring", …), which sets
@@ -302,7 +317,7 @@ F9 (Win32 RegisterHotKey, dedicated message-loop thread)
 | `assets/lang/eng.traineddata.gz` | Bundled English Tesseract model. |
 | `assets/sample_gloves_tooltip.png` | Built-in sample tooltip image. |
 | `assets/icon.ico`, `assets/icon.png` | App icon. |
-| `tests/scanner.test.js` | 29 evaluator/profile regression checks (Node, dependency-free). |
+| `tests/scanner.test.js` | 31 evaluator/profile regression checks (Node, dependency-free). |
 | `tests/test_capture.py` | 4 image-pipeline regression checks (preprocessing, passes, detection, fallback). |
 | `start_scanner.bat` | Double-click launcher (uses `pythonw` so no console stays open). |
 
@@ -323,7 +338,7 @@ install Node 18+, then run `npm install` here.
 From `C:\WW Gear Scanner`:
 
 ```powershell
-node tests/scanner.test.js     # profile + evaluator checks (29)
+node tests/scanner.test.js     # profile + evaluator checks (31)
 python tests/test_capture.py   # preprocessing + tooltip detection checks (4)
 ```
 
