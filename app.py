@@ -866,6 +866,50 @@ class ScannerApp:
             result = self.server.scan({"passes": passes})
             if not result.get("ok"):
                 raise RuntimeError(result.get("error") or "OCR failed.")
+
+            # The border detector sometimes locks onto the inventory grid or another dark panel.
+            # When the first read is weak, or it did not use the text-panel crop, retry with the
+            # other crop candidates and keep whichever read recognises the most affixes (preferring
+            # the text-panel crop on a tie).
+            retried = []
+            candidates = capture.tooltip_crop_candidates(cap.image, cap.cursor_local, found)[1:]
+            have_panel_alt = any(c["method"] == "text-panel" for c in candidates)
+            need_retry = self._affix_count(result) < 4 or (
+                found.get("method") != "text-panel" and have_panel_alt) or (
+                found.get("method") == "cursor-area" and self._affix_count(result) < 3)
+            if need_retry and candidates:
+                best_count = self._affix_count(result)
+                best_result, best_crop, best_found = result, crop_img, found
+                for cand in candidates:
+                    self.events.put(("busy_label", f"Re-reading {cand['method'].replace('-', ' ')}"))
+                    probe = self.server.scan({"passes": capture.make_passes(cand["image"], capture.PASSES[:1])})
+                    count = self._affix_count(probe)
+                    retried.append(f"{cand['method']}:{count}")
+                    better = count > best_count or (
+                        count == best_count and cand["method"] == "text-panel" and best_found.get("method") != "text-panel")
+                    if not better:
+                        continue
+                    if count < 4:
+                        best_result, best_crop, best_found = probe, cand["image"], cand
+                        best_count = count
+                        continue
+                    full = self.server.scan({"passes": capture.make_passes(cand["image"])})
+                    full_count = self._affix_count(full)
+                    if full_count >= count:
+                        best_result, best_crop, best_found = full, cand["image"], cand
+                        best_count = full_count
+                    else:
+                        best_result, best_crop, best_found = probe, cand["image"], cand
+                        best_count = count
+                    if best_count >= 4 and cand["method"] == "text-panel":
+                        break
+                if best_found is not found:
+                    result, crop_img, found = best_result, best_crop, best_found
+                    try:
+                        crop_img.save(crop_path)
+                    except Exception:
+                        pass
+
             result["meta"] = {
                 "method": found.get("method", "detect"),
                 "score": found.get("score"),
@@ -874,12 +918,23 @@ class ScannerApp:
                 "captureSize": list(cap.image.size),
                 "cropPath": str(crop_path),
                 "fullPath": str(CAPTURE_DIR / "last_full.png"),
+                "retried": retried,
                 "wallMs": int((time.time() - t0) * 1000),
             }
             self.events.put(("scan_done", result))
         except Exception as exc:
             self._log_error("capture scan", exc)
             self.events.put(("scan_error", f"Scan failed: {exc}"))
+
+    @staticmethod
+    def _affix_count(result: dict) -> int:
+        """How many affix rows the best read of a scan recognised."""
+        reads = (result or {}).get("reads") or []
+        counts = []
+        for r in reads:
+            ev = (r or {}).get("evaluation") or {}
+            counts.append(len(ev.get("affixes") or []))
+        return max(counts) if counts else 0
 
     def _start_image_scan(self, path: str, label: str, sample: bool = False) -> None:
         if self.busy:

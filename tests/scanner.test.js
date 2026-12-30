@@ -557,6 +557,53 @@ test('explicit slot override re-evaluates the same tooltip against the new slot 
   assert.ok(/1 of 4 Boots top-four targets matched/.test(asBoots.verdict.sub));
 });
 
+test('uniques are recognised from their unique effect text when the decorative name OCR fails', () => {
+  const r = report(`Chlagagter
+Ancestral Unique Sword
+900 Item Power
+1,876 Damage Per Second
+[1,392 - 2,020] Damage per Hit
+1.10 Attacks per Second
++136 Weapon Damage [94 - 157]
++225 Strength
++599 Life on Kill +[526 - 632]
++18 Maximum Resource [15 - 20]
+Skills deal 0.41%[x] [0.35 - 0.50]% increased damage per point of Fury you have, but 7% Fury Drains per second while in combat.
+Empty Socket`);
+  assert.strictEqual(r.guide.itemSpecific, true);
+  assert.strictEqual(r.guide.itemId, 'ramaladni');
+  assert.strictEqual(r.mythic.order, 2, 'Mythic order still resolves without the item name');
+  assert.deepStrictEqual(r.missing.map(m => m.id), ['critDamageMult', 'life'],
+    'Ramaladni is scored against its own list, not the four-weapon union');
+  assert.strictEqual(r.verdict.title, 'Good fit');
+  assert.ok(/2 of 4 Weapons top-four targets matched/.test(r.verdict.sub));
+
+  const gohr = report(`Garbled Name
+Ancestral Mythic Unique Gloves
+900 Item Power
++10.6% Critical Strike Chance
+x56% Vulnerable Damage Multiplier
+x63% Critical Strike Damage Multiplier
++4 to Whirlwind
++75% Critical Strike Damage
+Whirlwind deals 117% increased damage and pulls enemies to you every 2 seconds.`);
+  assert.strictEqual(gohr.guide.itemId, 'gohrs');
+  assert.strictEqual(gohr.mythic.order, 1);
+
+  const gf = report(`Garbled Blade
+Ancestral Mythic Unique Two-Handed Sword
+900 Item Power
+4,146 Damage Per Second
++34.0% Critical Strike Chance
++450 Strength
++5,500 Maximum Life
+x63% Critical Strike Damage Multiplier
++7.5% Critical Strike Chance
+Increases your Critical Strike Damage by 120%[x].`);
+  assert.strictEqual(gf.guide.itemId, 'grandfather');
+  assert.deepStrictEqual(gf.missing.map(m => m.id), []);
+});
+
 console.log('OCR robustness: real tooltip noise');
 test('real amulet OCR: a junk-prefixed multiplier and a range on its own line still yield all four affixes', () => {
   const r = report(`| M@NUMENTAL     écuaé i

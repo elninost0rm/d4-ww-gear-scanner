@@ -104,16 +104,28 @@ roll never counts, because a fresh drop does not have it.
 
 ### OCR robustness
 
-Real tooltips wrap long affix names, so the roll range often lands on the next line, and OCR adds
-bullets, stray digits or glyphs in front of the value. The parser handles the cases that showed up in
-live captures:
+Real tooltips are noisy, and the panel itself is hard to find over a bright scene. Three layers
+keep a scan usable:
 
-- a range on its own line (`[16 - 28]%`) is folded back into the affix above it;
-- junk before the marker (`| 2 x29% Vulnerable Damage Multiplier`) is stripped, and the displayed
-  roll comes from the parsed value, so it reads `x29%` and not `x2%`;
-- an unrecognized line after the affixes is treated as noise instead of opening the "aspect" block,
-  which previously swallowed every later affix row;
-- "+4 to All Skills" is read as Skill Ranks, not as a modeled stat the parser has to drop.
+- **Panel detection.** The scanner first looks for the tooltip as a tall block of text on a dark
+  panel, which survives the ornate gold border and busy backgrounds. The older straight-edge
+  detector and the cursor-area crop stay as fallbacks.
+- **Retry on a bad crop.** If the first crop yields fewer than four affix rows, or did not use the
+  text-panel crop, the scanner re-reads the tooltip with the other crop candidates and keeps the
+  read that recognises the most affixes (preferring the text-panel crop on a tie).
+- **Parser tolerance.** Real tooltips wrap long affix names, so the roll range often lands on the
+  next line, and OCR adds bullets, stray digits or glyphs in front of the value:
+  - a range on its own line (`[16 - 28]%`) is folded back into the affix above it;
+  - junk before the marker (`| 2 x29% Vulnerable Damage Multiplier`) is stripped, and the displayed
+    roll comes from the parsed value, so it reads `x29%` and not `x2%`;
+  - an unrecognized line after the affixes is treated as noise instead of opening the "aspect"
+    block, which previously swallowed every later affix row;
+  - `+4 to All Skills` is read as Skill Ranks, not as a modeled stat the parser has to drop.
+- **Unique matching.** Unique names are decorative and often survive OCR badly, so each guide
+  item's unique effect text is matched too. Ramaladni's Magnum Opus is recognised from "…damage per
+  point of Fury", The Grandfather from "Increases your Critical Strike Damage by…", Gohr's from
+  "pulls enemies to you every 2 seconds", and so on; the item is then scored against its own
+  numbered list.
 
 If a row is still missed, the card warns you when fewer than four affix rows were read.
 
@@ -257,7 +269,7 @@ Open **Guide reference** in the overlay:
 | Symptom | What to do |
 | --- | --- |
 | "Captured a black frame" | Switch Diablo IV to **Windowed (Borderless)** in video settings. Exclusive fullscreen blocks capture. |
-| "Tooltip border was not detected — used the cursor-area crop" | Check `captures/last_crop.png`. Use the OCR pass buttons or paste text. The status line and border detection work best when the tooltip is fully on screen, not clipped by a monitor edge. |
+| "Could not read affixes" / the card shows the inventory instead of the tooltip | The scan already retries the other crop candidates automatically. Check `captures/last_crop.png`; if it is still wrong, keep the tooltip fully on screen and press F9 again, or use **Paste text…**. |
 | Wrong item name or slot | Correct the slot with **SLOT ▾** and/or switch OCR read. For persistent name problems, use **Paste text…**. |
 | Wrong verdict because a stat was misread | **Show OCR text** to see what OCR saw. Switch OCR read; if all three are wrong, paste corrected text. |
 | Gem value looks missing | It is missing on purpose — gems are reference-only and never counted. |
@@ -317,8 +329,8 @@ F9 (Win32 RegisterHotKey, dedicated message-loop thread)
 | `assets/lang/eng.traineddata.gz` | Bundled English Tesseract model. |
 | `assets/sample_gloves_tooltip.png` | Built-in sample tooltip image. |
 | `assets/icon.ico`, `assets/icon.png` | App icon. |
-| `tests/scanner.test.js` | 31 evaluator/profile regression checks (Node, dependency-free). |
-| `tests/test_capture.py` | 4 image-pipeline regression checks (preprocessing, passes, detection, fallback). |
+| `tests/scanner.test.js` | 32 evaluator/profile regression checks (Node, dependency-free). |
+| `tests/test_capture.py` | 5 image-pipeline regression checks (preprocessing, passes, border detection, text-panel detection, fallback). |
 | `start_scanner.bat` | Double-click launcher (uses `pythonw` so no console stays open). |
 
 ### Requirements on this PC
@@ -338,8 +350,8 @@ install Node 18+, then run `npm install` here.
 From `C:\WW Gear Scanner`:
 
 ```powershell
-node tests/scanner.test.js     # profile + evaluator checks (31)
-python tests/test_capture.py   # preprocessing + tooltip detection checks (4)
+node tests/scanner.test.js     # profile + evaluator checks (32)
+python tests/test_capture.py   # preprocessing + tooltip detection checks (5)
 ```
 
 The evaluator tests cover: the nine global priorities, all twelve Equipment-tab items with their

@@ -371,11 +371,119 @@ def cursor_area_crop(img: Image.Image, cursor_local: tuple[int, int]) -> tuple[i
     return left, top, cw, ch
 
 
+def detect_text_panel(img: Image.Image, cursor_local=None) -> Optional[dict]:
+    """Find the tooltip by its block of text lines instead of its border.
+
+    The ornate gold border often fails the straight-edge test, especially over a busy scene, while
+    the panel's text still forms a tall, dense block. Returns {"box", "method": "text-panel", ...}.
+    """
+    arr = np.asarray(img.convert("RGB"))
+    gray = cv2.cvtColor(arr, cv2.COLOR_RGB2GRAY)
+    full_h, full_w = gray.shape[:2]
+
+    mask = (gray > 110).astype(np.uint8) * 255
+    lines = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_RECT, (21, 1)))
+    block = cv2.morphologyEx(lines, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_RECT, (1, 9)))
+    n, _, stats, _ = cv2.connectedComponentsWithStats(block, connectivity=8)
+
+    boxes = []
+    for i in range(1, n):
+        x, y, bw, bh, _ = stats[i]
+        if bw < 120 or bh < 8:
+            continue
+        boxes.append((int(x), int(y), int(bw), int(bh)))
+
+    # Merge vertically adjacent pieces of one panel (name block, stat block, lore block).
+    boxes.sort(key=lambda b: b[1])
+    merged = []
+    for b in boxes:
+        if merged:
+            px, py, pw, ph = merged[-1]
+            overlap = min(px + pw, b[0] + b[2]) - max(px, b[0])
+            gap = b[1] - (py + ph)
+            if overlap > 0.55 * min(pw, b[2]) and gap < 80:
+                nx, ny = min(px, b[0]), min(py, b[1])
+                nx2, ny2 = max(px + pw, b[0] + b[2]), max(py + ph, b[1] + b[3])
+                merged[-1] = (nx, ny, nx2 - nx, ny2 - ny)
+                continue
+        merged.append(b)
+
+    best = None
+    for (x, y, bw, bh) in merged:
+        if bw < 220 or bw > min(820, int(full_w * 0.5)):
+            continue
+        if bh < 300 or bh > full_h:
+            continue
+        if bh / float(max(1, bw)) < 1.1:
+            continue
+        inner = gray[y + 6:y + bh - 6, x + 6:x + bw - 6]
+        if inner.size == 0:
+            continue
+        dark = float((inner < 100).mean())
+        bright = float((inner > 140).mean())
+        if dark < 0.55 or bright < 0.015 or bright > 0.38:
+            continue
+        score = dark * 1.2 + min(1.0, bright / 0.12) * 1.0 + min(1.0, (bw * bh) / 260000.0) * 1.1
+        if cursor_local is not None:
+            cx, cy = cursor_local
+            dx = max(0, max(x - cx, cx - (x + bw)))
+            dy = max(0, max(y - cy, cy - (y + bh)))
+            score += max(0.0, 1.0 - (dx + dy) / 700.0) * 0.9
+        if best is None or score > best["score"]:
+            best = {"box": (x, y, bw, bh), "method": "text-panel", "score": round(float(score), 3),
+                    "debug": {"dark": round(dark, 2), "bright": round(bright, 3)}}
+    return best
+
+
+def tooltip_crop_candidates(image: Image.Image, cursor_local: tuple[int, int],
+                            primary: Optional[dict] = None) -> list[dict]:
+    """Ordered crops to try for one capture.
+
+    The detector is good but can lock onto an inventory grid or another dark panel instead of the
+    tooltip. If OCR finds almost nothing in the first crop, the caller retries these, so a wrong
+    detection costs a second rather than losing the scan.
+    """
+    w, h = image.size
+    cx, cy = cursor_local
+    seen: set = set()
+    out: list[dict] = []
+
+    def add(box, method):
+        x, y, cw, ch = (int(round(v)) for v in box)
+        cw, ch = max(8, cw), max(8, ch)
+        x = min(max(0, x), max(0, w - cw))
+        y = min(max(0, y), max(0, h - ch))
+        cw, ch = min(cw, w - x), min(ch, h - y)
+        key = (x, y, cw, ch)
+        if key in seen:
+            return
+        seen.add(key)
+        out.append({"image": image.crop((x, y, x + cw, y + ch)), "box": key, "method": method})
+
+    if primary:
+        add(primary["box"], primary.get("method", "detect"))
+    panel = detect_text_panel(image, cursor_local)
+    if panel:
+        add(panel["box"], "text-panel")
+    det = detect_tooltip(image, cursor_local)
+    if det:
+        add(det["box"], "rails")
+    add(cursor_area_crop(image, (cx, cy)), "cursor-area")
+    return out
+
+
 def find_tooltip_crop(capture: Capture, force_box: Optional[tuple[int, int, int, int]] = None) -> dict:
     """Return {"image": RGB crop, "box": (x,y,w,h), "method": ...} for the current capture."""
     if force_box:
         x, y, w, h = force_box
         return {"image": capture.image.crop((x, y, x + w, y + h)), "box": force_box, "method": "manual"}
+    # The tooltip is a tall block of text on a dark panel. That survives ornate borders and busy
+    # scenes better than the straight-edge detector, so try it first and keep rails as a fallback.
+    panel = detect_text_panel(capture.image, capture.cursor_local)
+    if panel:
+        x, y, w, h = panel["box"]
+        return {"image": capture.image.crop((x, y, x + w, y + h)), "box": panel["box"],
+                "method": "text-panel", "score": panel["score"], "debug": panel.get("debug")}
     det = detect_tooltip(capture.image, capture.cursor_local)
     if det:
         x, y, w, h = det["box"]

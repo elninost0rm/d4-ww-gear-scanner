@@ -160,15 +160,19 @@
   /* Find the exact Equipment-tab guide item by name or aspect (e.g. The Grandfather,
      Ramaladni's Magnum Opus, Earthstriker's boots). Only used when the item's group is
      compatible with the detected/overridden slot, so a manual slot change still wins. */
-  function detectGuideItem(name, aspectName) {
-    const hay = norm((name || '') + ' ' + (aspectName || ''));
+  function detectGuideItem(name, aspectName, aspectText) {
+    const hay = norm((name || '') + ' ' + (aspectName || '') + ' ' + (aspectText || ''));
     if (!hay) return null;
     const keys = PROFILE.guideItemKeys || {};
+    const aspects = PROFILE.guideItemAspects || {};
     for (const item of PROFILE.guideItems || []) {
       const needles = keys[item.id] || [];
-      if (needles.some(k => hay.includes(norm(k)))) {
+      const patterns = aspects[item.id] || [];
+      const byName = needles.some(k => hay.includes(norm(k)));
+      const byAspect = patterns.some(p => new RegExp(p, 'i').test(hay));
+      if (byName || byAspect) {
         const guide = (PROFILE.itemGuides || {})[item.id] || null;
-        if (guide) return { item, guide };
+        if (guide) return { item, guide, matchedBy: byName ? 'name' : 'aspect' };
       }
     }
     return null;
@@ -371,7 +375,7 @@
     const item = (parsedResult && parsedResult.item) || {};
     const parsed = (parsedResult && parsedResult.parsed) || {};
     const slot = opts.slotOverride || item.slot || 'helm';
-    const exact = detectGuideItem(item.name, item.aspectName);
+    const exact = detectGuideItem(item.name, item.aspectName, item.aspectText);
     const exactMatch = exact && guideItemFitsSlot(exact.item, slot) ? exact : null;
     const guide = exactMatch ? exactMatch.guide : guideFor(slot);
     const log = Array.isArray(parsed.affixLog) ? parsed.affixLog : [];
@@ -674,7 +678,12 @@
     const listedHits = affixes.filter(a => !a.tempered && a.status === 'listed');
     const partial = affixes.filter(a => a.status === 'partial');
     const low = affixes.filter(a => a.status === 'low');
-    const mythic = detectMythic(item.name);
+    let mythic = detectMythic(item.name);
+    if (!mythic && exactMatch) {
+      // The stylized unique name often survives OCR badly; the guide item match is proof enough.
+      const m = (PROFILE.mythics || []).find(mm => norm(mm.name) === norm(exactMatch.item.name));
+      if (m) mythic = { order: m.order, name: m.name, slot: m.slot, note: m.note, seenAs: trimmed(item.name) };
+    }
 
     function hitSub(n) {
       const g = globalOnlyHits.length;

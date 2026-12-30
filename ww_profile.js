@@ -422,6 +422,23 @@
     ramaladni: ['ramaladni', 'magnum opus'],
     heavyHitting: ['heavy hitting', 'obsidian blade']
   };
+
+  /* Unique-effect phrases, used when the decorative item name survives OCR badly. The text comes
+     straight from the Equipment-tab tooltips the goals are built from. */
+  const GUIDE_ITEM_ASPECTS = {
+    tuskhelm: ['gain berserking while already berserk'],
+    chest: ['stores offering'],
+    gohrs: ['pulls enemies to you every'],
+    tibaults: ['primary resource regeneration while unstoppable'],
+    boots: ['overpower stack each time you swap weapons'],
+    amulet: ['while fortified,? you deal'],
+    warpath: ['bludgeoning weapon deal'],
+    elementalFate: ['alternating randomly between 2 sets', 'damage types for \\d+ seconds alternating'],
+    channeling: ['while channeling a skill,? all damage is increased'],
+    grandfather: ['increases your critical strike damage by \\d+'],
+    ramaladni: ['per point of fury'],
+    heavyHitting: ['iron shrapnel', 'earthquakes,? or dust devils']
+  };
   const ITEM_GUIDES = {};
   for (const item of GUIDE_ITEMS) {
     const g = buildGroup(item.id, [item], GROUP_META[item.group].title, `the guide's ${item.name}`);
@@ -476,6 +493,7 @@
     guideMethod: 'Goals blend the nine global Stat Priorities, the author\'s notes, and the numbered Stat Priority list + Equipment-tab tooltip for every guide item. Numbered slots 1-4 are treated as needed top-four rolls for that piece; slots 5+ are secondary; the hammer row is the recommended temper and is not on fresh drops. Stats listed #1-4 on any guide piece for a slot also count as full hits (for example Maximum Life on Helm, Chest, Pants, Boots and weapons). The nine global priorities still apply anywhere, except the off-slot multiplier and other-skill-rank rules already stated by the author.',
     guideItems: GUIDE_ITEMS,
     guideItemKeys: GUIDE_ITEM_KEYS,
+    guideItemAspects: GUIDE_ITEM_ASPECTS,
     itemGuides: ITEM_GUIDES,
     guideStats: GUIDE_STATS,
     slotGuides: SLOT_GUIDES,
